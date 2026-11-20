@@ -1,0 +1,84 @@
+name: posteit
+
+# Bases et services d'infrastructure seulement. Les applications arrivent
+# avec leur Dockerfile, dans la PR qui crée chacune d'elles.
+#
+# Tous les ports sont liés à 127.0.0.1 : rien n'est exposé sur le réseau local.
+
+x-mongo: &mongo
+  image: docker.io/library/mongo:8.3.17
+  restart: unless-stopped
+  healthcheck:
+    test: [CMD, mongosh, --quiet, --eval, "db.adminCommand('ping').ok"]
+    interval: 10s
+    timeout: 5s
+    retries: 5
+    start_period: 20s
+
+services:
+  # --- Une base par service : aucun autre service ne s'y connecte ---
+
+  identity-db:
+    <<: *mongo
+    ports: ['127.0.0.1:${IDENTITY_DB_PORT:-27018}:27017']
+    volumes: [identity-db:/data/db]
+
+  offer-db:
+    <<: *mongo
+    ports: ['127.0.0.1:${OFFER_DB_PORT:-27019}:27017']
+    volumes: [offer-db:/data/db]
+
+  application-db:
+    <<: *mongo
+    ports: ['127.0.0.1:${APPLICATION_DB_PORT:-27020}:27017']
+    volumes: [application-db:/data/db]
+
+  profile-db:
+    <<: *mongo
+    ports: ['127.0.0.1:${PROFILE_DB_PORT:-27021}:27017']
+    volumes: [profile-db:/data/db]
+
+  matching-db:
+    <<: *mongo
+    ports: ['127.0.0.1:${MATCHING_DB_PORT:-27022}:27017']
+    volumes: [matching-db:/data/db]
+
+  # --- Partagé : queues BullMQ, cache, pub/sub, jetons révoqués ---
+
+  redis:
+    image: docker.io/library/redis:8.10.3-alpine
+    restart: unless-stopped
+    # Les jobs BullMQ ne doivent jamais être évincés, et survivent à un redémarrage.
+    command: [redis-server, --maxmemory-policy, noeviction, --appendonly, 'yes']
+    ports: ['127.0.0.1:${REDIS_PORT:-6379}:6379']
+    volumes: [redis-data:/data]
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # --- Mails de développement : tout est capturé, rien ne part ---
+
+  mailpit:
+    image: docker.io/axllent/mailpit:v1.34.0
+    restart: unless-stopped
+    environment:
+      MP_SMTP_AUTH_ACCEPT_ANY: 'true'
+      MP_SMTP_AUTH_ALLOW_INSECURE: 'true'
+    ports:
+      - '127.0.0.1:${MAILPIT_SMTP_PORT:-1025}:1025'
+      - '127.0.0.1:${MAILPIT_UI_PORT:-8025}:8025'
+    healthcheck:
+      test: [CMD, /mailpit, readyz]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  identity-db:
+  offer-db:
+  application-db:
+  profile-db:
+  matching-db:
+  redis-data:
