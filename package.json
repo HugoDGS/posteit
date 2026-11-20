@@ -6,6 +6,8 @@
   "type": "module",
   "scripts": {
     "format": "prettier --write .",
+    "infra": "docker compose up -d",
+    "infra:down": "docker compose down",
     "format:check": "prettier --check .",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
