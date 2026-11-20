@@ -47,3 +47,15 @@ updates:
       default-days: 7
     commit-message:
       prefix: ci
+  - package-ecosystem: docker-compose
+    # Images de docker-compose.yml, épinglées par version exacte.
+    directory: /
+    schedule:
+      interval: weekly
+    target-branch: develop
+    # Une version publiée depuis moins de 7 jours n'est pas proposée.
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: chore
+      include: scope
