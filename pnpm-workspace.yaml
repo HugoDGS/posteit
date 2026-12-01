@@ -12,7 +12,7 @@ catalog:
   '@commitlint/types': 21.2.3
   '@eslint/js': 9.39.5
   '@stylistic/eslint-plugin': 6.0.1
-  '@types/node': 26.6.6
+  '@types/node': 26.6.7
   eslint: 9.39.5
   eslint-config-prettier: 10.1.8
   eslint-plugin-perfectionist: 5.14.0
@@ -23,11 +23,11 @@ catalog:
   eslint-plugin-unicorn: 65.0.1
   globals: 17.14.0
   husky: 9.1.7
-  lint-staged: 17.6.1
+  lint-staged: 17.6.2
   prettier: 3.10.1
   # typescript-eslint 8 supporte TypeScript < 6.1.
   typescript: 6.0.3
-  typescript-eslint: 8.73.0
+  typescript-eslint: 8.74.0
 
 # GHSA-g3hv-75wg-m249 : sonarjs tire minimatch 10, vulnérable. On ne cible que
 # sonarjs, car ESLint dépend de minimatch 3, dont l'API diffère de la 11.
