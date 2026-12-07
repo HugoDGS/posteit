@@ -5,6 +5,10 @@
   "description": "Contrats gRPC de Poste-it : fichiers .proto et types générés pour NestJS.",
   "type": "module",
   "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
     "./common": {
       "types": "./dist/common.d.ts",
       "default": "./dist/common.js"
