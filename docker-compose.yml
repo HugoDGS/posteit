@@ -1,7 +1,7 @@
 name: posteit
 
-# Bases et services d'infrastructure seulement. Les applications arrivent
-# avec leur Dockerfile, dans la PR qui crée chacune d'elles.
+# `pnpm infra` lance l'infrastructure seule. Les applications sont dans le
+# profil « apps » : `pnpm apps` les construit et les lance en plus.
 #
 # Tous les ports sont liés à 127.0.0.1 : rien n'est exposé sur le réseau local.
 
@@ -74,6 +74,29 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+
+  # --- Applications (profil apps) ---
+
+  job-runner:
+    profiles: [apps]
+    build:
+      context: .
+      dockerfile: apps/job-runner/Dockerfile
+    image: localhost/posteit-job-runner:dev
+    restart: unless-stopped
+    environment:
+      # Une seule instance traite toutes les queues en dev. En démo, on
+      # multiplie les réplicas avec chacun sa liste.
+      JOB_QUEUES: ${JOB_QUEUES:-cv-parsing,digest,exports,maintenance,matching,notifications}
+      REDIS_URL: redis://redis:6379
+    depends_on:
+      redis:
+        condition: service_healthy
+    # Laisse le temps aux jobs en cours de finir après un docker stop.
+    stop_grace_period: 30s
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
 
 volumes:
   identity-db:

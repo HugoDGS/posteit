@@ -1,0 +1,11 @@
+# Seul le nécessaire part dans le contexte de build.
+**/node_modules
+**/dist
+**/coverage
+.git
+.github
+.husky
+.env
+.env.*
+!.env.example
+*.log
