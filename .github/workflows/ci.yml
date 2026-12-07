@@ -69,8 +69,25 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
       - run: pnpm test
+        if: matrix.node != '26'
         env:
           REDIS_URL: redis://127.0.0.1:6379
+      # La couverture ne dépend pas de la version de Node : mesurée une fois.
+      # Pas de seuil bloquant pour l'instant (objectif v0.3 · MVP).
+      - run: pnpm test:coverage
+        if: matrix.node == '26'
+        env:
+          REDIS_URL: redis://127.0.0.1:6379
+      - name: Résumé de la couverture
+        if: matrix.node == '26'
+        run: node .github/scripts/coverage-summary.js >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: matrix.node == '26'
+        with:
+          name: couverture
+          path: coverage/
+          if-no-files-found: error
+          retention-days: 14
 
   contracts:
     name: Contrats gRPC
