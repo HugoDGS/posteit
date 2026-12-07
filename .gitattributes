@@ -5,3 +5,6 @@
 
 # Généré par pnpm : replié dans les diffs de PR et exclu des statistiques.
 pnpm-lock.yaml linguist-generated=true
+
+# Généré par buf et ts-proto : replié dans les diffs de PR.
+packages/contracts/src/generated/** linguist-generated=true

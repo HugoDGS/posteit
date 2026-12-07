@@ -1,0 +1,41 @@
+{
+  "name": "@posteit/contracts",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Contrats gRPC de Poste-it : fichiers .proto et types générés pour NestJS.",
+  "type": "module",
+  "exports": {
+    "./common": {
+      "types": "./dist/common.d.ts",
+      "default": "./dist/common.js"
+    }
+  },
+  "files": [
+    "dist",
+    "proto"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "generate": "buf generate",
+    "lint:proto": "buf lint",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "devDependencies": {
+    "@bufbuild/buf": "catalog:",
+    "@grpc/grpc-js": "catalog:",
+    "@nestjs/common": "catalog:",
+    "@nestjs/core": "catalog:",
+    "@nestjs/microservices": "catalog:",
+    "@posteit/tsconfig": "workspace:*",
+    "@types/node": "catalog:",
+    "reflect-metadata": "catalog:",
+    "rxjs": "catalog:",
+    "ts-proto": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  },
+  "peerDependencies": {
+    "@nestjs/microservices": "*",
+    "rxjs": "*"
+  }
+}

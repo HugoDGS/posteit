@@ -1,0 +1,16 @@
+# pnpm generate : régénère src/generated/ à partir de proto/.
+# Le code généré est committé : la CI vérifie qu'il est à jour.
+version: v2
+clean: true
+plugins:
+  # Fourni par ts-proto dans node_modules/.bin, que pnpm met dans le PATH.
+  - local: protoc-gen-ts_proto
+    out: src/generated
+    opt:
+      # Interfaces des messages, contrôleur et client NestJS.
+      - nestJs=true
+      # NestJS décode avec proto-loader, qui ignore les Date : un Timestamp
+      # reste { seconds, nanos }. On convertit avec toDate et toTimestamp.
+      - useDate=false
+      # Imports relatifs en .js, exigés par moduleResolution nodenext.
+      - importSuffix=.js

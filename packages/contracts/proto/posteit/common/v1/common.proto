@@ -1,0 +1,33 @@
+// Types partagés entre services. Ils servent aussi au matching, qui compare
+// le profil d'un candidat et une offre : une seule définition évite que les
+// deux côtés divergent.
+
+syntax = "proto3";
+
+package posteit.common.v1;
+
+// Compétence du référentiel.
+message Skill {
+  // Identifiant stable dans le référentiel.
+  string id = 1;
+  // Libellé affiché, copié depuis le référentiel.
+  string label = 2;
+}
+
+enum ContractType {
+  CONTRACT_TYPE_UNSPECIFIED = 0;
+  CONTRACT_TYPE_CDI = 1;
+  CONTRACT_TYPE_CDD = 2;
+  // Stage.
+  CONTRACT_TYPE_INTERNSHIP = 3;
+  // Alternance.
+  CONTRACT_TYPE_APPRENTICESHIP = 4;
+}
+
+// Mode de travail : celui que propose une offre, ou ceux qu'accepte un candidat.
+enum WorkMode {
+  WORK_MODE_UNSPECIFIED = 0;
+  WORK_MODE_ON_SITE = 1;
+  WORK_MODE_HYBRID = 2;
+  WORK_MODE_REMOTE = 3;
+}

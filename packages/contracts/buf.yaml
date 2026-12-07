@@ -1,0 +1,11 @@
+# Lint des .proto (règles STANDARD) et détection des changements cassants
+# (règles FILE), lancée en CI contre develop.
+version: v2
+modules:
+  - path: proto
+lint:
+  use:
+    - STANDARD
+breaking:
+  use:
+    - FILE
