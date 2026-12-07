@@ -13,6 +13,10 @@
       "types": "./dist/common.d.ts",
       "default": "./dist/common.js"
     },
+    "./identity": {
+      "types": "./dist/identity.d.ts",
+      "default": "./dist/identity.js"
+    },
     "./profile": {
       "types": "./dist/profile.d.ts",
       "default": "./dist/profile.js"
