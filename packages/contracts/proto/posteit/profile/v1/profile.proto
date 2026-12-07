@@ -1,0 +1,117 @@
+// Profil d'un candidat : ce que le matching utilise pour calculer le score.
+// Périmètre v1 : compétences validées, expérience, localisation, modes de
+// travail et contrats recherchés.
+//
+// Évolutions prévues, sans casser le contrat (ajouts uniquement) :
+// - compétences extraites du CV, pas encore validées (v1 enrichie), écrites
+//   par le job-runner via une RPC séparée : UpsertProfile remplace tout le
+//   profil et écraserait l'extraction ;
+// - CV : dépôt, statut de l'analyse ;
+// - rayon de mobilité, pour le critère de localisation du matching ;
+// - GetProfiles(user_ids), si le matching doit recharger quelques profils.
+//
+// Le service fait confiance à l'appelant pour user_id : la gateway le prend
+// dans le JWT et vérifie le rôle candidat. profile n'appelle pas identity.
+
+syntax = "proto3";
+
+package posteit.profile.v1;
+
+import "google/protobuf/timestamp.proto";
+import "posteit/common/v1/common.proto";
+
+service ProfileService {
+  // Erreurs : INVALID_ARGUMENT (user_id qui n'est pas un ObjectId),
+  // NOT_FOUND (le candidat n'a pas encore de profil).
+  rpc GetProfile(GetProfileRequest) returns (GetProfileResponse);
+
+  // Crée le profil ou le remplace entièrement : tout champ absent est vidé.
+  // Erreur : INVALID_ARGUMENT, voir les limites sur UpsertProfileRequest.
+  rpc UpsertProfile(UpsertProfileRequest) returns (UpsertProfileResponse);
+
+  // RPC interne, réservée au matching (job-runner) : la gateway ne doit
+  // jamais l'exposer, puisqu'elle renvoie tous les profils.
+  //
+  // Parcours de tous les profils, page par page, avec un curseur : ni offset
+  // ni doublon. Les profils sans compétence sont rendus aussi : c'est le
+  // matching qui filtre. Un profil créé pendant le parcours est vu s'il est
+  // créé après la position du curseur. Un profil modifié pendant le parcours
+  // est rendu dans son état au moment où sa page est lue.
+  // Erreur : INVALID_ARGUMENT (page_token invalide ou expiré).
+  rpc ListProfiles(ListProfilesRequest) returns (ListProfilesResponse);
+}
+
+message Profile {
+  // Identifiant de l'utilisateur dans identity (ObjectId en chaîne).
+  // Un profil par utilisateur.
+  string user_id = 1;
+  // Compétences validées par le candidat. En v1, le libellé reçu est repris
+  // tel quel : le référentiel arrive avec le lot B.
+  repeated posteit.common.v1.Skill skills = 2;
+  // Années d'expérience, de 0 à 50.
+  int32 experience_years = 3;
+  Location location = 4;
+  // Modes de travail acceptés. Vide : aucune préférence.
+  repeated posteit.common.v1.WorkMode work_modes = 5;
+  // Types de contrat recherchés. Vide : aucune préférence.
+  repeated posteit.common.v1.ContractType contract_types = 6;
+  // Dernière modification : le matching s'en sert pour ne recalculer que
+  // les profils modifiés.
+  google.protobuf.Timestamp updated_at = 7;
+}
+
+message Location {
+  // Ville, de 1 à 100 caractères, choisie dans le jeu de données local
+  // des communes (aucune API de géolocalisation externe).
+  string city = 1;
+  // Coordonnées de la commune, facultatives en v1 : si elles manquent, le
+  // matching compare les villes seulement.
+  Coordinates coordinates = 2;
+}
+
+// Coordonnées WGS 84, en degrés.
+message Coordinates {
+  // De -90 à 90.
+  double latitude = 1;
+  // De -180 à 180.
+  double longitude = 2;
+}
+
+message GetProfileRequest {
+  string user_id = 1;
+}
+
+message GetProfileResponse {
+  Profile profile = 1;
+}
+
+// Limites, sinon INVALID_ARGUMENT : user_id est un ObjectId ; 50 compétences
+// au plus, chacune avec un id non vide ; experience_years de 0 à 50 ;
+// location présente ; coordonnées dans leurs bornes ; aucune valeur
+// UNSPECIFIED dans work_modes ni contract_types. Les doublons sont ignorés.
+message UpsertProfileRequest {
+  string user_id = 1;
+  repeated posteit.common.v1.Skill skills = 2;
+  int32 experience_years = 3;
+  Location location = 4;
+  repeated posteit.common.v1.WorkMode work_modes = 5;
+  repeated posteit.common.v1.ContractType contract_types = 6;
+}
+
+message UpsertProfileResponse {
+  Profile profile = 1;
+}
+
+message ListProfilesRequest {
+  // De 1 à 500. 0 : 100 par défaut. Au-delà de 500 : ramené à 500.
+  int32 page_size = 1;
+  // Vide pour la première page, sinon le next_page_token de la page
+  // précédente. Opaque : ne pas le construire ni le modifier.
+  string page_token = 2;
+}
+
+message ListProfilesResponse {
+  repeated Profile profiles = 1;
+  // Vide quand il n'y a plus de page.
+  string next_page_token = 2;
+}

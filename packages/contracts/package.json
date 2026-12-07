@@ -12,6 +12,10 @@
     "./common": {
       "types": "./dist/common.d.ts",
       "default": "./dist/common.js"
+    },
+    "./profile": {
+      "types": "./dist/profile.d.ts",
+      "default": "./dist/profile.js"
     }
   },
   "files": [
@@ -28,6 +32,7 @@
   "devDependencies": {
     "@bufbuild/buf": "catalog:",
     "@grpc/grpc-js": "catalog:",
+    "@grpc/proto-loader": "catalog:",
     "@nestjs/common": "catalog:",
     "@nestjs/core": "catalog:",
     "@nestjs/microservices": "catalog:",
