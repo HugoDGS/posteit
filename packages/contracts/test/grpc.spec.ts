@@ -7,7 +7,6 @@ import { grpcLoaderOptions, grpcServiceOptions, PROTO_ROOT } from '../src/grpc.j
 describe('options gRPC', () => {
   it('fixent les options du loader qui alignent les objets reçus sur les types générés', () => {
     expect(grpcLoaderOptions()).toStrictEqual({
-      arrays: true,
       defaults: true,
       enums: Number,
       includeDirs: [PROTO_ROOT],
