@@ -28,7 +28,9 @@ function describe(error: unknown): string | undefined {
   return String(error);
 }
 
-bootstrap().catch((error: unknown) => {
+try {
+  await bootstrap();
+} catch (error: unknown) {
   new Logger('JobRunner').error(describe(error));
   process.exitCode = 1;
-});
+}

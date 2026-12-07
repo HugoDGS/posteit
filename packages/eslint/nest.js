@@ -16,8 +16,6 @@ export default defineConfig(base, {
     '@typescript-eslint/consistent-type-imports': 'off',
     // Modules et contrôleurs Nest sont des classes portées par leurs décorateurs.
     '@typescript-eslint/no-extraneous-class': ['error', { allowWithDecorator: true }],
-    // Un service compilé en CommonJS ne peut pas utiliser le top-level await.
-    'unicorn/prefer-top-level-await': 'off',
     'unicorn/prevent-abbreviations': [
       'error',
       {
