@@ -6,5 +6,5 @@
     // compile pas avec verbatimModuleSyntax, et aucune option ne le corrige.
     "verbatimModuleSyntax": false
   },
-  "include": ["src", "test"]
+  "include": ["src", "test", "vitest.config.ts"]
 }

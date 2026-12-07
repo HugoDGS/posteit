@@ -16,6 +16,7 @@
     "lint:fix": "eslint . --fix",
     "prepare": "husky",
     "test": "pnpm build:packages && pnpm -r --if-present test",
+    "test:coverage": "pnpm build:packages && vitest run --coverage",
     "typecheck": "pnpm build:packages && tsc -p tsconfig.json && pnpm -r --if-present typecheck"
   },
   "devDependencies": {
@@ -25,11 +26,13 @@
     "@posteit/eslint": "workspace:*",
     "@posteit/tsconfig": "workspace:*",
     "@types/node": "catalog:",
+    "@vitest/coverage-v8": "catalog:",
     "eslint": "catalog:",
     "husky": "catalog:",
     "lint-staged": "catalog:",
     "prettier": "catalog:",
-    "typescript": "catalog:"
+    "typescript": "catalog:",
+    "vitest": "catalog:"
   },
   "packageManager": "pnpm@12.21.0",
   "engines": {
