@@ -13,6 +13,7 @@ catalog:
   '@commitlint/types': 21.3.0
   '@eslint/js': 9.39.5
   '@grpc/grpc-js': 1.14.7
+  '@grpc/proto-loader': 0.8.1
   '@nestjs/bullmq': 12.0.2
   '@nestjs/common': 12.6.3
   '@nestjs/core': 12.6.3
