@@ -39,6 +39,14 @@ export interface UserSummary {
   role: Role;
 }
 
+/**
+ * Limites, sinon INVALID_ARGUMENT : email valide, 254 caractères au plus
+ * après normalisation ; name de 1 à 100 caractères après trim ; password de
+ * 12 à 128 caractères, et le maximum évite de hacher des entrées énormes ;
+ * role vaut ROLE_CANDIDATE ou ROLE_RECRUITER. 128 caractères peuvent
+ * dépasser 72 octets : identity ne doit donc pas utiliser bcrypt, qui ignore
+ * la suite sans erreur (scrypt de node:crypto, par exemple).
+ */
 export interface RegisterRequest {
   email: string;
   name: string;
@@ -47,7 +55,6 @@ export interface RegisterRequest {
    * l'écriture, jamais stocké ni journalisé en clair.
    */
   password: string;
-  /** ROLE_CANDIDATE ou ROLE_RECRUITER. */
   role: Role;
 }
 
@@ -118,8 +125,10 @@ export interface IdentityServiceClient {
   /**
    * Lecture groupée pour les autres services (auteur d'une offre, candidats
    * d'une offre) : renvoie un résumé, sans l'email.
-   * 100 identifiants au plus, sinon INVALID_ARGUMENT. Les identifiants
-   * inconnus et les doublons sont ignorés ; l'ordre n'est pas garanti.
+   * 100 identifiants au plus, sinon INVALID_ARGUMENT. Un identifiant qui
+   * n'est pas un ObjectId donne aussi INVALID_ARGUMENT, comme dans GetUser :
+   * c'est un bug de l'appelant, à ne pas masquer. Les identifiants inconnus
+   * et les doublons sont ignorés ; l'ordre n'est pas garanti.
    */
 
   getUsers(request: GetUsersRequest): Observable<GetUsersResponse>;
@@ -154,8 +163,10 @@ export interface IdentityServiceController {
   /**
    * Lecture groupée pour les autres services (auteur d'une offre, candidats
    * d'une offre) : renvoie un résumé, sans l'email.
-   * 100 identifiants au plus, sinon INVALID_ARGUMENT. Les identifiants
-   * inconnus et les doublons sont ignorés ; l'ordre n'est pas garanti.
+   * 100 identifiants au plus, sinon INVALID_ARGUMENT. Un identifiant qui
+   * n'est pas un ObjectId donne aussi INVALID_ARGUMENT, comme dans GetUser :
+   * c'est un bug de l'appelant, à ne pas masquer. Les identifiants inconnus
+   * et les doublons sont ignorés ; l'ordre n'est pas garanti.
    */
 
   getUsers(request: GetUsersRequest): Promise<GetUsersResponse> | Observable<GetUsersResponse> | GetUsersResponse;

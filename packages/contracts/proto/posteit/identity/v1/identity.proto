@@ -33,8 +33,10 @@ service IdentityService {
 
   // Lecture groupée pour les autres services (auteur d'une offre, candidats
   // d'une offre) : renvoie un résumé, sans l'email.
-  // 100 identifiants au plus, sinon INVALID_ARGUMENT. Les identifiants
-  // inconnus et les doublons sont ignorés ; l'ordre n'est pas garanti.
+  // 100 identifiants au plus, sinon INVALID_ARGUMENT. Un identifiant qui
+  // n'est pas un ObjectId donne aussi INVALID_ARGUMENT, comme dans GetUser :
+  // c'est un bug de l'appelant, à ne pas masquer. Les identifiants inconnus
+  // et les doublons sont ignorés ; l'ordre n'est pas garanti.
   rpc GetUsers(GetUsersRequest) returns (GetUsersResponse);
 }
 
@@ -63,13 +65,18 @@ message UserSummary {
   Role role = 3;
 }
 
+// Limites, sinon INVALID_ARGUMENT : email valide, 254 caractères au plus
+// après normalisation ; name de 1 à 100 caractères après trim ; password de
+// 12 à 128 caractères, et le maximum évite de hacher des entrées énormes ;
+// role vaut ROLE_CANDIDATE ou ROLE_RECRUITER. 128 caractères peuvent
+// dépasser 72 octets : identity ne doit donc pas utiliser bcrypt, qui ignore
+// la suite sans erreur (scrypt de node:crypto, par exemple).
 message RegisterRequest {
   string email = 1;
   string name = 2;
   // En clair dans la requête gRPC (réseau interne), haché par identity avant
   // l'écriture, jamais stocké ni journalisé en clair.
   string password = 3;
-  // ROLE_CANDIDATE ou ROLE_RECRUITER.
   Role role = 4;
 }
 
