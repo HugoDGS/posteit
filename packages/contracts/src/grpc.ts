@@ -17,15 +17,15 @@ export const PROTO_ROOT = path.resolve(import.meta.dirname, '../proto');
  * Options de @grpc/proto-loader, à passer telles quelles à NestJS. Sans elles,
  * les objets reçus ne correspondent pas aux types générés :
  * - longs : les int64 arrivent en objets Long, au lieu de nombres ;
- * - defaults : les champs à leur valeur par défaut (0, '', false) manquent ;
- * - arrays : les listes vides manquent, au lieu de valoir [].
+ * - defaults : les champs à leur valeur par défaut (0, '', false) et les
+ *   listes vides manquent, au lieu de valoir leur défaut et []. L'option
+ *   arrays n'est donc pas utile en plus.
  *
  * Une fonction et non une constante : chaque appelant reçoit son propre
  * objet, qu'il ne peut pas modifier pour les autres.
  */
 export function grpcLoaderOptions(): GrpcLoaderOptions {
   return {
-    arrays: true,
     defaults: true,
     enums: Number,
     includeDirs: [PROTO_ROOT],

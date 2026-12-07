@@ -8,7 +8,9 @@
 //   profil et écraserait l'extraction ;
 // - CV : dépôt, statut de l'analyse ;
 // - rayon de mobilité, pour le critère de localisation du matching ;
-// - GetProfiles(user_ids), si le matching doit recharger quelques profils.
+// - GetProfiles(user_ids), si le matching doit recharger quelques profils ;
+// - ListProfilesRequest.updated_after, pour que le matching ne relise que les
+//   profils modifiés depuis son dernier calcul.
 //
 // Le service fait confiance à l'appelant pour user_id : la gateway le prend
 // dans le JWT et vérifie le rôle candidat. profile n'appelle pas identity.
@@ -104,6 +106,7 @@ message UpsertProfileResponse {
 
 message ListProfilesRequest {
   // De 1 à 500. 0 : 100 par défaut. Au-delà de 500 : ramené à 500.
+  // Négatif : INVALID_ARGUMENT.
   int32 page_size = 1;
   // Vide pour la première page, sinon le next_page_token de la page
   // précédente. Opaque : ne pas le construire ni le modifier.
