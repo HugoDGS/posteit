@@ -7,6 +7,7 @@
   "scripts": {
     "format": "prettier --write .",
     "infra": "docker compose up -d",
+    "build:packages": "pnpm --filter \"./packages/**\" --if-present build",
     "apps": "docker compose --profile apps up -d --build",
     "infra:down": "docker compose --profile apps down",
     "infra:reset": "docker compose --profile apps down -v",
@@ -14,8 +15,8 @@
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "prepare": "husky",
-    "test": "pnpm -r --if-present test",
-    "typecheck": "tsc -p tsconfig.json && pnpm -r --if-present typecheck"
+    "test": "pnpm build:packages && pnpm -r --if-present test",
+    "typecheck": "pnpm build:packages && tsc -p tsconfig.json && pnpm -r --if-present typecheck"
   },
   "devDependencies": {
     "@commitlint/cli": "catalog:",
