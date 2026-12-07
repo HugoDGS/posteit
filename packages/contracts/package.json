@@ -12,6 +12,10 @@
     "./common": {
       "types": "./dist/common.d.ts",
       "default": "./dist/common.js"
+    },
+    "./identity": {
+      "types": "./dist/identity.d.ts",
+      "default": "./dist/identity.js"
     }
   },
   "files": [
