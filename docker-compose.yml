@@ -46,7 +46,7 @@ services:
   # --- Partagé : queues BullMQ, cache, pub/sub, jetons révoqués ---
 
   redis:
-    image: docker.io/library/redis:8.10.3-alpine
+    image: docker.io/library/redis:8.12.0-alpine
     restart: unless-stopped
     # Les jobs BullMQ ne doivent jamais être évincés, et survivent à un redémarrage.
     command: [redis-server, --maxmemory-policy, noeviction, --appendonly, 'yes']
