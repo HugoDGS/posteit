@@ -7,8 +7,9 @@
   "scripts": {
     "format": "prettier --write .",
     "infra": "docker compose up -d",
-    "infra:down": "docker compose down",
-    "infra:reset": "docker compose down -v",
+    "apps": "docker compose --profile apps up -d --build",
+    "infra:down": "docker compose --profile apps down",
+    "infra:reset": "docker compose --profile apps down -v",
     "format:check": "prettier --check .",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
