@@ -1,3 +1,5 @@
+/* v8 ignore file -- point d'entrée : il démarre la vraie application et lit process.env.
+   Sa logique est dans config.ts et jobs.module.ts, testés ; lui est vérifié au démarrage réel. */
 import 'reflect-metadata';
 import { Logger, Module } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
