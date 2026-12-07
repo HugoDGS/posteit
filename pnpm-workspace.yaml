@@ -49,9 +49,6 @@ overrides:
   'eslint-plugin-sonarjs>minimatch': ^11.0.1
   cross-spawn: ^7.1.0
 
-minimumReleaseAgeExclude:
-  - bullmq@6.7.13
-
 # Scripts d'installation refusés : aucun n'est nécessaire.
 # @swc/core reçoit son binaire par un paquet optionnel propre à la plateforme ;
 # msgpackr-extract n'est qu'une accélération native, BullMQ s'en passe.
