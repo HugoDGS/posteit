@@ -1,0 +1,10 @@
+{
+  "extends": "@posteit/tsconfig/node.json",
+  "compilerOptions": {
+    "noEmit": true,
+    // ts-proto importe les types sans « import type » : le code généré ne
+    // compile pas avec verbatimModuleSyntax, et aucune option ne le corrige.
+    "verbatimModuleSyntax": false
+  },
+  "include": ["src", "test"]
+}

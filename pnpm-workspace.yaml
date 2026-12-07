@@ -7,13 +7,16 @@ engineStrict: true
 
 # Versions partagées : les package.json y renvoient avec "catalog:".
 catalog:
+  '@bufbuild/buf': 1.75.0
   '@commitlint/cli': 21.3.0
   '@commitlint/config-conventional': 21.3.0
   '@commitlint/types': 21.3.0
   '@eslint/js': 9.39.5
+  '@grpc/grpc-js': 1.14.7
   '@nestjs/bullmq': 12.0.2
   '@nestjs/common': 12.6.3
   '@nestjs/core': 12.6.3
+  '@nestjs/microservices': 12.6.3
   '@nestjs/testing': 12.6.3
   '@stylistic/eslint-plugin': 6.0.1
   '@swc/core': 1.16.22
@@ -34,6 +37,7 @@ catalog:
   prettier: 3.10.1
   reflect-metadata: 0.2.2
   rxjs: 7.8.2
+  ts-proto: 2.23.9
   # typescript-eslint 8 supporte TypeScript < 6.1.
   typescript: 6.0.3
   typescript-eslint: 8.74.0
@@ -51,7 +55,11 @@ overrides:
 
 # Scripts d'installation refusés : aucun n'est nécessaire.
 # @swc/core reçoit son binaire par un paquet optionnel propre à la plateforme ;
-# msgpackr-extract n'est qu'une accélération native, BullMQ s'en passe.
+# msgpackr-extract n'est qu'une accélération native, BullMQ s'en passe ;
+# buf remplace son lanceur Node par le binaire natif, mais marche sans ;
+# protobufjs ne fait que vérifier des versions.
 allowBuilds:
+  '@bufbuild/buf': false
   '@swc/core': false
   msgpackr-extract: false
+  protobufjs: false
