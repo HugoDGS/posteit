@@ -4,6 +4,7 @@ import { Logger } from '@nestjs/common';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { JobRunnerConfig } from '../src/config.js';
+import type { ProcessorRegistry } from '../src/processors.js';
 
 import { JobsModule } from '../src/jobs.module.js';
 import { PROCESSORS } from '../src/processors.js';
@@ -27,6 +28,17 @@ class NotificationsProcessor extends WorkerHost {
   }
 }
 
+// Registre vide, et non le vrai PROCESSORS : ces tests ne doivent pas
+// dépendre des processeurs que les lots y ajouteront.
+const EMPTY: ProcessorRegistry = {
+  'cv-parsing': [],
+  digest: [],
+  exports: [],
+  maintenance: [],
+  matching: [],
+  notifications: [],
+};
+
 const byName = (a: string, b: string): number => a.localeCompare(b);
 
 describe('JobsModule.register', () => {
@@ -43,7 +55,7 @@ describe('JobsModule.register', () => {
 
   it('ne charge que les processeurs des queues listées', () => {
     const module = JobsModule.register(config, {
-      ...PROCESSORS,
+      ...EMPTY,
       matching: [MatchingProcessor],
       notifications: [NotificationsProcessor],
     });
@@ -52,7 +64,7 @@ describe('JobsModule.register', () => {
   });
 
   it('signale une queue listée sans processeur, et elle seule', () => {
-    JobsModule.register(config, { ...PROCESSORS, matching: [MatchingProcessor] });
+    JobsModule.register(config, { ...EMPTY, matching: [MatchingProcessor] });
 
     expect(warn).toHaveBeenCalledTimes(1);
     expect(warn).toHaveBeenCalledWith(expect.stringContaining('« digest »'));
