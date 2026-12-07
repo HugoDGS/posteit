@@ -53,11 +53,14 @@ catalog:
 
 # GHSA-g3hv-75wg-m249 : sonarjs tire minimatch 10, vulnérable. On ne cible que
 # sonarjs, car ESLint dépend de minimatch 3, dont l'API diffère de la 11.
+# GHSA-3924-r96c-gp9w : minimatch 11 n'est corrigé qu'à partir de 11.0.10. Il
+# est tiré par sonarjs (override ci-dessus) et par typescript-eslint.
 #
 # GHSA-ghv9-86vm-4v8m et suivantes : cross-spawn < 7.1.0, tiré par ESLint,
 # permet une injection de commande sous Windows. La 7.1 garde la même API.
 overrides:
-  'eslint-plugin-sonarjs>minimatch': ^11.0.1
+  'eslint-plugin-sonarjs>minimatch': ^11.0.10
+  'minimatch@>=11.0.0 <11.0.10': ^11.0.10
   cross-spawn: ^7.1.0
 
 # Scripts d'installation refusés : aucun n'est nécessaire.
