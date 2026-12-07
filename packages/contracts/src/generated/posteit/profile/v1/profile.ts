@@ -90,7 +90,10 @@ export interface UpsertProfileResponse {
 }
 
 export interface ListProfilesRequest {
-  /** De 1 à 500. 0 : 100 par défaut. Au-delà de 500 : ramené à 500. */
+  /**
+   * De 1 à 500. 0 : 100 par défaut. Au-delà de 500 : ramené à 500.
+   * Négatif : INVALID_ARGUMENT.
+   */
   pageSize: number;
   /**
    * Vide pour la première page, sinon le next_page_token de la page
