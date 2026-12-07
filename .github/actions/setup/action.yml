@@ -28,3 +28,9 @@ runs:
       env:
         # Les hooks Git ne servent à rien en CI.
         HUSKY: '0'
+
+    # Les apps importent les packages internes par leur dist/ (champ exports) :
+    # sans build, le typecheck et les tests ne trouvent pas @posteit/contracts.
+    - if: inputs.install == 'true'
+      shell: bash
+      run: pnpm build:packages
