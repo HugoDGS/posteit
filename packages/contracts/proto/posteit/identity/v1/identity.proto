@@ -1,0 +1,108 @@
+// Périmètre de la séance 2 : inscription, connexion, lecture des utilisateurs.
+//
+// Champs prévus, à ajouter sans casser le contrat (ne pas réserver ces numéros :
+// on ne réserve que les champs supprimés) :
+//   User.company_id = 7 (séance 3) ; LoginResponse.refresh_token = 4 (séance 4).
+// RPC prévues : Refresh et Logout (séance 4), VerifyEmail (séance 5, lot B).
+//
+// Emails : identity les normalise (trim, minuscules) à l'inscription comme à
+// la connexion. Identifiants : ObjectId MongoDB en chaîne hexadécimale.
+
+syntax = "proto3";
+
+package posteit.identity.v1;
+
+import "google/protobuf/timestamp.proto";
+
+service IdentityService {
+  // Erreurs : INVALID_ARGUMENT (email ou mot de passe invalide, rôle interdit),
+  // ALREADY_EXISTS (email déjà utilisé).
+  // ALREADY_EXISTS révèle qu'un compte existe : accepté, compensé par un rate
+  // limit strict sur la route d'inscription de la gateway.
+  rpc Register(RegisterRequest) returns (RegisterResponse);
+
+  // Erreur : UNAUTHENTICATED, avec le même message que l'email soit inconnu ou
+  // le mot de passe faux, pour ne pas révéler quels comptes existent.
+  // Un compte dont l'email n'est pas vérifié peut se connecter ; ce sont les
+  // actions sensibles qui le demanderont (séance 5).
+  rpc Login(LoginRequest) returns (LoginResponse);
+
+  // Profil complet de l'utilisateur, pour /me.
+  // Erreurs : INVALID_ARGUMENT (id qui n'est pas un ObjectId), NOT_FOUND.
+  rpc GetUser(GetUserRequest) returns (GetUserResponse);
+
+  // Lecture groupée pour les autres services (auteur d'une offre, candidats
+  // d'une offre) : renvoie un résumé, sans l'email.
+  // 100 identifiants au plus, sinon INVALID_ARGUMENT. Les identifiants
+  // inconnus et les doublons sont ignorés ; l'ordre n'est pas garanti.
+  rpc GetUsers(GetUsersRequest) returns (GetUsersResponse);
+}
+
+enum Role {
+  ROLE_UNSPECIFIED = 0;
+  ROLE_CANDIDATE = 1;
+  ROLE_RECRUITER = 2;
+  // Jamais attribuable par Register : créé par le seed uniquement.
+  ROLE_ADMIN = 3;
+}
+
+message User {
+  string id = 1;
+  string email = 2;
+  string name = 3;
+  Role role = 4;
+  // Rempli par la vérification de l'email (queue notifications).
+  bool email_verified = 5;
+  google.protobuf.Timestamp created_at = 6;
+}
+
+// Ce que les autres services voient d'un utilisateur.
+message UserSummary {
+  string id = 1;
+  string name = 2;
+  Role role = 3;
+}
+
+message RegisterRequest {
+  string email = 1;
+  string name = 2;
+  // En clair dans la requête gRPC (réseau interne), haché par identity avant
+  // l'écriture, jamais stocké ni journalisé en clair.
+  string password = 3;
+  // ROLE_CANDIDATE ou ROLE_RECRUITER.
+  Role role = 4;
+}
+
+message RegisterResponse {
+  User user = 1;
+}
+
+message LoginRequest {
+  string email = 1;
+  string password = 2;
+}
+
+message LoginResponse {
+  // JWT court signé par identity (EdDSA, kid dans l'en-tête), vérifié par la
+  // gateway avec la clé publique reçue par variable d'environnement.
+  string access_token = 1;
+  // Durée de validité en secondes.
+  int32 expires_in = 2;
+  User user = 3;
+}
+
+message GetUserRequest {
+  string id = 1;
+}
+
+message GetUserResponse {
+  User user = 1;
+}
+
+message GetUsersRequest {
+  repeated string ids = 1;
+}
+
+message GetUsersResponse {
+  repeated UserSummary users = 1;
+}
