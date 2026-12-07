@@ -14,7 +14,10 @@ import { JobsModule } from '../src/jobs.module.js';
 
 // Ces tests ont besoin d'un vrai Redis : `pnpm infra`, puis REDIS_URL.
 // La base 15 les isole des données de développement.
+// Ils ne sont sautés qu'en local : en CI, un REDIS_URL absent les fait
+// échouer, au lieu de laisser passer une CI verte sans eux.
 const redisUrl = process.env['REDIS_URL'];
+const skipWithoutRedis = redisUrl === undefined && process.env['CI'] === undefined;
 const JOB_DURATION_MS = 400;
 
 const seen: { finished: boolean; queue: string }[] = [];
@@ -71,7 +74,7 @@ async function waitFor(condition: () => boolean, timeoutMs = 5000): Promise<void
   }
 }
 
-describe.skipIf(redisUrl === undefined)('job-runner sur Redis', () => {
+describe.skipIf(skipWithoutRedis)('job-runner sur Redis', () => {
   let connection: ConnectionOptions;
   const opened: Queue[] = [];
 
