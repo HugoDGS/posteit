@@ -32,6 +32,7 @@
   "devDependencies": {
     "@bufbuild/buf": "catalog:",
     "@grpc/grpc-js": "catalog:",
+    "@grpc/proto-loader": "catalog:",
     "@nestjs/common": "catalog:",
     "@nestjs/core": "catalog:",
     "@nestjs/microservices": "catalog:",
