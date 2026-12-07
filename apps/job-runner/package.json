@@ -2,6 +2,7 @@
   "name": "@posteit/job-runner",
   "version": "0.0.0",
   "private": true,
+  "type": "module",
   "description": "Exécute les jobs BullMQ déposés dans Redis par les services. Sans base de données.",
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
