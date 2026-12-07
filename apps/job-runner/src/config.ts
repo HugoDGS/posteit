@@ -65,7 +65,7 @@ export function parseRedisUrl(raw: string | undefined): ConnectionOptions {
   const database = url.pathname.length > 1 ? Number(url.pathname.slice(1)) : 0;
 
   if (!Number.isInteger(database) || database < 0) {
-    throw new ConfigError('REDIS_URL : le numéro de base doit être un entier positif.');
+    throw new ConfigError('REDIS_URL : le numéro de base doit être un entier positif ou nul.');
   }
 
   return {
