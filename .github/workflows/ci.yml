@@ -72,6 +72,39 @@ jobs:
         env:
           REDIS_URL: redis://127.0.0.1:6379
 
+  contracts:
+    name: Contrats gRPC
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: packages/contracts
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Tout l'historique, pour comparer les contrats à la branche cible.
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Lint des .proto
+        run: pnpm lint:proto
+      # Sur une PR : contre la branche cible. Sur un push : contre le commit
+      # précédent. Un champ supprimé, renommé ou retypé casse les clients déjà
+      # déployés : il faut le réserver ou passer à une v2.
+      - name: Changements cassants
+        if: github.event_name != 'workflow_dispatch'
+        run: pnpm exec buf breaking --against "../../.git#ref=${AGAINST},subdir=packages/contracts"
+        env:
+          AGAINST: ${{ github.event.pull_request.base.sha || github.event.before }}
+      - name: Code généré à jour
+        run: |
+          pnpm generate
+          if [ -n "$(git status --porcelain -- .)" ]; then
+            git status --short -- .
+            echo "::error::Le code généré n'est pas à jour : lancer pnpm --filter @posteit/contracts generate et committer."
+            exit 1
+          fi
+
   commitlint:
     name: Commits conventionnels
     if: github.event_name == 'pull_request'
@@ -110,7 +143,7 @@ jobs:
   ci-ok:
     name: CI ok
     if: always()
-    needs: [lint, typecheck, test, commitlint, audit]
+    needs: [lint, typecheck, test, contracts, commitlint, audit]
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:
