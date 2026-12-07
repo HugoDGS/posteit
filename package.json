@@ -15,8 +15,8 @@
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "prepare": "husky",
-    "test": "pnpm -r --if-present test",
-    "typecheck": "tsc -p tsconfig.json && pnpm -r --if-present typecheck"
+    "test": "pnpm build:packages && pnpm -r --if-present test",
+    "typecheck": "pnpm build:packages && tsc -p tsconfig.json && pnpm -r --if-present typecheck"
   },
   "devDependencies": {
     "@commitlint/cli": "catalog:",
