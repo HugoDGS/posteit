@@ -9,7 +9,13 @@ import type { GatewayConfig } from './config.js';
  * même application que celle qui tourne.
  */
 export function setupApp(app: INestApplication, config: GatewayConfig): void {
-  app.use(helmet());
+  // Sans TLS pour l'instant : upgrade-insecure-requests ferait demander les
+  // scripts de Swagger en HTTPS dès qu'on passe par une autre adresse que
+  // 127.0.0.1 (IP du réseau local, nom d'hôte), et la page resterait vide.
+  // À remettre quand la gateway sera servie en HTTPS. helmet n'enlève une
+  // directive par défaut qu'avec null.
+  // eslint-disable-next-line unicorn/no-null
+  app.use(helmet({ contentSecurityPolicy: { directives: { upgradeInsecureRequests: null } } }));
   app.enableCors({ credentials: true, origin: config.frontOrigin });
   // Un champ inconnu dans le corps d'une requête est refusé (400), pas ignoré :
   // c'est notre première barrière contre l'injection NoSQL.

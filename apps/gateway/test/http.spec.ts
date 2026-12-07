@@ -41,6 +41,14 @@ describe('gateway', () => {
     expect(response.headers['x-powered-by']).toBeUndefined();
   });
 
+  it("garde la CSP sans forcer le HTTPS, qu'on n'a pas encore", async () => {
+    const response = await request(server).get('/health');
+    const csp = String(response.headers['content-security-policy']);
+
+    expect(csp).toContain("default-src 'self'");
+    expect(csp).not.toContain('upgrade-insecure-requests');
+  });
+
   it('autorise le front par CORS, et lui seul', async () => {
     const allowed = await request(server).get('/health').set('Origin', 'http://127.0.0.1:5173');
     const other = await request(server).get('/health').set('Origin', 'https://malveillant.example');
