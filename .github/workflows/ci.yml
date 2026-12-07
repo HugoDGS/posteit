@@ -49,6 +49,18 @@ jobs:
       matrix:
         # La version minimale de "engines" et la version utilisée par l'équipe.
         node: ['24', '26']
+    services:
+      # Pour les tests d'intégration du job-runner. Même image que le compose :
+      # Dependabot ne suit pas les images des services de workflow, donc à
+      # mettre à jour à la main en même temps que docker-compose.yml.
+      redis:
+        image: docker.io/library/redis:8.12.0-alpine
+        ports: ['127.0.0.1:6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -57,6 +69,8 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
       - run: pnpm test
+        env:
+          REDIS_URL: redis://127.0.0.1:6379
 
   commitlint:
     name: Commits conventionnels
