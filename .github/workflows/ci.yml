@@ -50,9 +50,11 @@ jobs:
         # La version minimale de "engines" et la version utilisée par l'équipe.
         node: ['24', '26']
     services:
-      # Pour les tests d'intégration du job-runner. Même image que le compose.
+      # Pour les tests d'intégration du job-runner. Même image que le compose :
+      # Dependabot ne suit pas les images des services de workflow, donc à
+      # mettre à jour à la main en même temps que docker-compose.yml.
       redis:
-        image: docker.io/library/redis:8.10.3-alpine
+        image: docker.io/library/redis:8.12.0-alpine
         ports: ['127.0.0.1:6379:6379']
         options: >-
           --health-cmd "redis-cli ping"
