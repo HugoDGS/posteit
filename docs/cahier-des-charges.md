@@ -39,10 +39,10 @@ appartient à une seule entreprise ; les comptes d'admin plateforme ne sont cré
 | E1 comptes       | inscription, connexion, déconnexion, profil `/me` ; entreprise et rattachement des recruteurs                                                                              |
 | E2 offres        | rédaction en brouillon, publication, offre pourvue ou expirée ; compétences obligatoires ou souhaitées ; recherche plein texte et filtres (lieu, contrat, mode de travail) |
 | E3 profil et CV  | dépôt du CV en PDF, extraction des compétences, validation ou correction par le candidat ; expérience, ville, contrats et modes de travail recherchés                      |
-| E4 matching      | score de chaque paire candidat-offre, avec son explication ; offres recommandées au candidat, candidats classés pour le recruteur                                          |
+| E4 matching      | score de chaque paire candidat-offre, avec son explication ; offres recommandées au candidat, candidats classés pour le recruteur, progression du calcul en direct         |
 | E5 candidatures  | candidature à une offre publiée ; pipeline envoyée → vue → entretien → offre / refusée ; notes internes du recruteur ; suivi par le candidat                               |
-| E6 notifications | mails : vérification de l'adresse, changement de statut d'une candidature ; nouveaux candidats affichés en direct au recruteur                                             |
-| E7 plateforme    | modération des offres et des comptes, référentiel de compétences, export et suppression des données personnelles                                                           |
+| E6 notifications | mails : vérification de l'adresse, changement de statut d'une candidature ; centre de notifications en direct                                                              |
+| E7 plateforme    | modération des offres et des comptes, référentiel de compétences                                                                                                           |
 
 ### Bonus, une fois le MVP terminé
 
@@ -50,6 +50,7 @@ appartient à une seule entreprise ; les comptes d'admin plateforme ne sont cré
 - Rayon de mobilité dans le critère de localisation du score.
 - Statistiques de l'entreprise : offres, candidatures par étape, délai moyen de recrutement.
 - Export des candidatures d'une offre.
+- Suppression du compte et de toutes les données du candidat, à sa demande.
 
 ### Hors périmètre
 
@@ -98,8 +99,8 @@ entreprise. Un candidat ne voit que ses propres candidatures.
 ### Données personnelles (RGPD)
 
 - Minimisation : on ne demande que ce qui sert au matching et à la candidature.
-- Le candidat peut exporter ses données et supprimer son compte ; la suppression efface son
-  profil, son CV et ses candidatures dans chaque service.
+- Droit à l'effacement, en bonus : le candidat pourra supprimer son compte, ce qui effacera son
+  profil, son CV et ses candidatures dans chaque service. L'export de ses données n'est pas prévu.
 - Aucune donnée n'est envoyée à un service tiers : pas d'API de géolocalisation externe, pas de
   statistiques d'usage, pas d'analyse des CV hors de la plateforme.
 - Les journaux ne contiennent ni mot de passe, ni jeton, ni contenu de CV.
