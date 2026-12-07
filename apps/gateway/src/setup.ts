@@ -1,0 +1,31 @@
+import { type INestApplication, ValidationPipe } from '@nestjs/common';
+import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import helmet from 'helmet';
+
+import type { GatewayConfig } from './config.js';
+
+/**
+ * Réglages communs à main.ts et aux tests e2e : les tests vérifient ainsi la
+ * même application que celle qui tourne.
+ */
+export function setupApp(app: INestApplication, config: GatewayConfig): void {
+  app.use(helmet());
+  app.enableCors({ credentials: true, origin: config.frontOrigin });
+  // Un champ inconnu dans le corps d'une requête est refusé (400), pas ignoré :
+  // c'est notre première barrière contre l'injection NoSQL.
+  app.useGlobalPipes(
+    new ValidationPipe({ forbidNonWhitelisted: true, transform: true, whitelist: true }),
+  );
+
+  const document = SwaggerModule.createDocument(
+    app,
+    new DocumentBuilder()
+      .setTitle('Poste-it')
+      .setDescription('API REST de Poste-it, servie par la gateway.')
+      .setVersion('0.1')
+      .addBearerAuth()
+      .build(),
+  );
+
+  SwaggerModule.setup('docs', app, document);
+}
