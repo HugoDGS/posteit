@@ -34,6 +34,8 @@ export class HealthMonitor implements OnApplicationBootstrap, OnApplicationShutd
   private reasons: string[] | undefined;
   private stopped = false;
   private timer: NodeJS.Timeout | undefined;
+  /** Écriture ou suppression du fichier témoin en cours. */
+  private writing: Promise<unknown> = Promise.resolve();
 
   constructor(
     private readonly file: string,
@@ -63,9 +65,11 @@ export class HealthMonitor implements OnApplicationBootstrap, OnApplicationShutd
 
     // Une vérification finie après l'arrêt ne recrée pas le fichier témoin.
     if (this.stopped) return reasons;
-    await (reasons.length === 0
-      ? writeFile(this.file, new Date().toISOString())
-      : rm(this.file, { force: true }));
+    this.writing =
+      reasons.length === 0
+        ? writeFile(this.file, new Date().toISOString())
+        : rm(this.file, { force: true });
+    await this.writing;
     this.logChange(reasons);
 
     return reasons;
@@ -84,6 +88,8 @@ export class HealthMonitor implements OnApplicationBootstrap, OnApplicationShutd
   async onApplicationShutdown(): Promise<void> {
     this.stopped = true;
     clearInterval(this.timer);
+    // Une écriture déjà lancée finirait après le rm et recréerait le fichier.
+    await this.writing.catch(() => false);
     await rm(this.file, { force: true });
   }
 
