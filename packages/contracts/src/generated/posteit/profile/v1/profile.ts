@@ -8,7 +8,7 @@
 import { GrpcMethod, GrpcStreamMethod } from "@nestjs/microservices";
 import { Observable } from "rxjs";
 import { Timestamp } from "../../../google/protobuf/timestamp.js";
-import { ContractType, Skill, WorkMode } from "../../common/v1/common.js";
+import { ContractType, Location, Skill, WorkMode } from "../../common/v1/common.js";
 
 export const protobufPackage = "posteit.profile.v1";
 
@@ -41,41 +41,6 @@ export interface Profile {
   updatedAt: Timestamp | undefined;
 }
 
-export interface Location {
-  /**
-   * Ville, de 1 à 100 caractères, choisie dans le jeu de données local
-   * des communes (aucune API de géolocalisation externe).
-   */
-  city: string;
-  /**
-   * Coordonnées de la commune, facultatives en v1 : si elles manquent, le
-   * matching compare les villes seulement.
-   */
-  coordinates:
-    | Coordinates
-    | undefined;
-  /**
-   * Code officiel géographique de la commune (INSEE, 5 caractères : 69123
-   * pour Lyon, 2A004 pour Ajaccio). C'est lui qui identifie la commune : le
-   * nom seul ne suffit pas, car beaucoup de noms existent dans plusieurs
-   * départements (Saint-Denis…). Le matching compare les codes quand les deux
-   * côtés en ont un, les noms sinon.
-   *
-   * Vide tant que la table des communes n'est pas livrée (#92). Ensuite,
-   * UpsertProfile l'exige, vérifie qu'il existe dans la table, et écrit
-   * lui-même city et coordinates depuis la table : ceux reçus sont ignorés.
-   */
-  inseeCode: string;
-}
-
-/** Coordonnées WGS 84, en degrés. */
-export interface Coordinates {
-  /** De -90 à 90. */
-  latitude: number;
-  /** De -180 à 180. */
-  longitude: number;
-}
-
 export interface GetProfileRequest {
   userId: string;
 }
@@ -95,6 +60,13 @@ export interface UpsertProfileRequest {
   userId: string;
   skills: Skill[];
   experienceYears: number;
+  /**
+   * La ville est choisie dans le jeu de données local des communes (aucune
+   * API de géolocalisation externe). insee_code est vide tant que la table
+   * des communes n'est pas livrée (#92). Ensuite, UpsertProfile l'exige,
+   * vérifie qu'il existe dans la table, et écrit lui-même city et
+   * coordinates depuis la table : ceux reçus sont ignorés.
+   */
   location: Location | undefined;
   workModes: WorkMode[];
   contractTypes: ContractType[];

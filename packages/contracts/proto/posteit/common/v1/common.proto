@@ -31,3 +31,29 @@ enum WorkMode {
   WORK_MODE_HYBRID = 2;
   WORK_MODE_REMOTE = 3;
 }
+
+// Localisation d'un profil ou d'une offre : une commune française.
+message Location {
+  // Nom de la commune, de 1 à 100 caractères.
+  string city = 1;
+  // Coordonnées de la commune, facultatives : si elles manquent, le matching
+  // compare les communes seulement.
+  Coordinates coordinates = 2;
+  // Code officiel géographique de la commune (INSEE, 5 caractères : 69123
+  // pour Lyon, 2A004 pour Ajaccio). C'est lui qui identifie la commune : le
+  // nom seul ne suffit pas, car beaucoup de noms existent dans plusieurs
+  // départements (Saint-Denis…). Le matching compare les codes quand les deux
+  // côtés en ont un, les noms sinon.
+  //
+  // Paris, Lyon et Marseille sont des communes (75056, 69123, 13055) : leurs
+  // arrondissements municipaux ne sont pas des localisations valides (#92).
+  string insee_code = 3;
+}
+
+// Coordonnées WGS 84, en degrés.
+message Coordinates {
+  // De -90 à 90.
+  double latitude = 1;
+  // De -180 à 180.
+  double longitude = 2;
+}
