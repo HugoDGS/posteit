@@ -99,7 +99,8 @@ ni leur contact, ni leur CV tant qu'ils n'ont pas postulé.
 ### Sécurité
 
 - Les droits sont vérifiés deux fois : le rôle dans la gateway, l'appartenance à la ressource dans
-  le service qui la possède. Une ressource d'une autre entreprise donne une erreur 403.
+  le service qui la possède. Une ressource d'une autre entreprise que l'utilisateur ne peut pas
+  voir donne une erreur 404 ; celle qu'il voit sans pouvoir la modifier donne une erreur 403.
 - Mots de passe hachés, jamais journalisés. Jeton d'accès court ; jeton de rafraîchissement avec
   rotation, dont la réutilisation révoque toute la session ; jetons révoqués gardés dans Redis.
 - Limitation du débit sur l'inscription et la connexion ; même message d'erreur pour un email
