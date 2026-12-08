@@ -1,6 +1,7 @@
 // Crée la paire de clés Ed25519 des jetons d'accès, dans .secrets/ (ignoré par
 // Git) : identity signe avec la clé privée, la gateway vérifie avec la publique.
-// Ne remplace jamais une clé existante : la supprimer d'abord pour en changer.
+// Ne remplace jamais une clé : pour en changer, supprimer les deux fichiers,
+// sinon la clé privée et la clé publique ne formeraient plus une paire.
 import { generateKeyPairSync } from 'node:crypto';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import process from 'node:process';
@@ -9,8 +10,13 @@ const DIRECTORY = '.secrets';
 const PRIVATE_FILE = `${DIRECTORY}/jwt-private.pem`;
 const PUBLIC_FILE = `${DIRECTORY}/jwt-public.pem`;
 
-if (existsSync(PRIVATE_FILE)) {
-  process.stderr.write(`${PRIVATE_FILE} existe déjà : rien n'est remplacé.\n`);
+const existing = [PRIVATE_FILE, PUBLIC_FILE].filter((file) => existsSync(file));
+
+if (existing.length > 0) {
+  process.stderr.write(
+    `${existing.join(' et ')} existe déjà : rien n'est créé. Pour changer de clés, ` +
+      `supprimer ${PRIVATE_FILE} et ${PUBLIC_FILE}, puis relancer.\n`,
+  );
   process.exitCode = 1;
 } else {
   const { privateKey, publicKey } = generateKeyPairSync('ed25519', {

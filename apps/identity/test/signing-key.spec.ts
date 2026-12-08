@@ -1,5 +1,5 @@
 import { calculateJwkThumbprint, exportJWK } from 'jose';
-import { generateKeyPairSync } from 'node:crypto';
+import { createPublicKey, generateKeyPairSync } from 'node:crypto';
 import { mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -24,7 +24,6 @@ describe('signingKeyFromPem', () => {
   it('donne pour kid l’empreinte RFC 7638 de la clé publique', async () => {
     const keys = pem('ed25519');
     const { kid, privateKey } = await signingKeyFromPem(keys.private);
-    const { createPublicKey } = await import('node:crypto');
 
     expect(privateKey.asymmetricKeyType).toBe('ed25519');
     expect(kid).toBe(await calculateJwkThumbprint(await exportJWK(createPublicKey(keys.public))));

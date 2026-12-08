@@ -43,4 +43,26 @@ describe('TokenService', () => {
       /signature verification failed/,
     );
   });
+
+  it.each([Role.ROLE_UNSPECIFIED, Role.UNRECOGNIZED])(
+    'refuse d’émettre un jeton pour le rôle %s',
+    async (role) => {
+      const { signingKey } = await testKeys();
+
+      await expect(
+        new TokenService(signingKey).issueAccessToken({ ...user, role }),
+      ).rejects.toThrow(/Rôle invalide/);
+    },
+  );
+
+  it.each([Role.ROLE_ADMIN, Role.ROLE_CANDIDATE, Role.ROLE_RECRUITER])(
+    'émet un jeton pour le rôle %s',
+    async (role) => {
+      const { signingKey } = await testKeys();
+
+      await expect(
+        new TokenService(signingKey).issueAccessToken({ ...user, role }),
+      ).resolves.toMatch(/^[\w-]+\.[\w-]+\.[\w-]+$/);
+    },
+  );
 });
