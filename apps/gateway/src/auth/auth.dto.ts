@@ -6,7 +6,7 @@ import { IsEmail, IsIn, IsString, Length, MaxLength } from 'class-validator';
 /** Rôles qu'une inscription peut choisir : admin est réservé au seed. */
 const SELF_SERVICE_ROLES = ['candidate', 'recruiter'] as const;
 
-type RoleName = 'admin' | 'candidate' | 'recruiter';
+export type RoleName = 'admin' | 'candidate' | 'recruiter';
 
 const ROLE_NAMES = new Map<Role, RoleName>([
   [Role.ROLE_ADMIN, 'admin'],

@@ -12,10 +12,12 @@ import { type IdentityServiceClient } from '@posteit/contracts/identity';
 
 import { call, IDENTITY } from '../identity/identity.client.js';
 import { LoginDto, LoginResponseDto, RegisterDto, toRole, toUserDto, UserDto } from './auth.dto.js';
+import { Public } from './jwt-auth.guard.js';
 
 @ApiGatewayTimeoutResponse({ description: 'identity ne répond pas à temps.' })
 @ApiTags('authentification')
 @Controller('auth')
+@Public()
 export class AuthController {
   constructor(@Inject(IDENTITY) private readonly identity: IdentityServiceClient) {}
 
