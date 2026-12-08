@@ -47,7 +47,7 @@ fix(gateway): reject revoked refresh tokens (#57)
 - Une pull request traite une seule issue et la ferme (`Closes #41`).
 - Elle reste petite : au-delà de 400 lignes, sans compter le lockfile ni les fichiers générés, on la découpe.
 - Le relecteur répond dans la journée. Personne ne garde plus de deux pull requests ouvertes.
-- Une pull request qui modifie un contrat gRPC est relue par le référent technique. S'il en est l'auteur, c'est le relecteur de la rotation.
+- Une pull request qui modifie un contrat gRPC est relue par le référent technique. S'il en est l'auteur, c'est le relecteur de la rotation. Dans tous les cas, le lot qui implémente le service relit aussi son contrat : le lot A relit `identity.proto`, même quand un autre lot le modifie.
 
 ### Qui relit
 
@@ -66,7 +66,8 @@ Le premier utilisateur d'un package partagé le relit aussi : la gateway (lot A)
 1. Le relecteur ouvre un fil par remarque.
 2. L'auteur corrige, ou explique pourquoi il ne corrige pas, et répond dans le fil.
 3. **Le relecteur résout le fil**, une fois la correction vérifiée. L'auteur ne résout pas les fils qu'il n'a pas ouverts.
-4. **L'auteur fusionne**, après une approbation, une CI verte et tous les fils résolus. `develop` et `main` refusent la fusion tant qu'un fil reste ouvert.
+4. **Une remarque non bloquante peut attendre une PR suivante.** C'est le relecteur qui en décide : il résout lui-même le fil en approuvant, et note dans le fil où elle sera traitée. Raison : un push retire les approbations, donc corriger un détail dans une PR déjà approuvée oblige à tout relire.
+5. **L'auteur fusionne**, après une approbation, une CI verte et tous les fils résolus. `develop` et `main` refusent la fusion tant qu'un fil reste ouvert.
 
 ## Une story est terminée quand
 
