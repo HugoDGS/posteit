@@ -75,6 +75,16 @@ describe('SafeLogger', () => {
     expect(error.message).toContain(JWT);
   });
 
+  it('masque une erreur sans pile', () => {
+    const error = new Error(`token=abc`);
+
+    delete error.stack;
+    new SafeLogger('Test').error(error);
+
+    expect(output).toContain(`token=${REDACTED}`);
+    expect(output).not.toContain('token=abc');
+  });
+
   it('masque la pile passée à part', () => {
     new SafeLogger().error('Échec', `Error: token=abc\n    at main.js:1`, 'Test');
 
