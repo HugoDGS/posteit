@@ -19,6 +19,7 @@
     "@nestjs/platform-express": "catalog:",
     "@nestjs/swagger": "catalog:",
     "@posteit/contracts": "workspace:*",
+    "@posteit/utils": "workspace:*",
     "class-transformer": "catalog:",
     "class-validator": "catalog:",
     "helmet": "catalog:",

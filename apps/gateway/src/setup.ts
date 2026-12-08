@@ -1,5 +1,7 @@
 import { type INestApplication, ValidationPipe } from '@nestjs/common';
+import { HttpAdapterHost } from '@nestjs/core';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import { GrpcExceptionFilter } from '@posteit/utils';
 import helmet from 'helmet';
 
 import type { GatewayConfig } from './config.js';
@@ -22,6 +24,10 @@ export function setupApp(app: INestApplication, config: GatewayConfig): void {
   app.useGlobalPipes(
     new ValidationPipe({ forbidNonWhitelisted: true, transform: true, whitelist: true }),
   );
+
+  // Une erreur gRPC d'un service devient le code HTTP qui lui correspond ; une
+  // erreur 5xx est journalisée, et le client ne reçoit qu'un message générique.
+  app.useGlobalFilters(new GrpcExceptionFilter(app.get(HttpAdapterHost).httpAdapter));
 
   const document = SwaggerModule.createDocument(
     app,
