@@ -6,6 +6,9 @@ import { defineConfig } from 'vite';
 const local = { host: '127.0.0.1', port: 5173, strictPort: true };
 
 export default defineConfig({
+  // Le .env racine, comme les autres apps. Seules les variables en VITE_ sont
+  // transmises au navigateur : les secrets du .env n'y arrivent pas.
+  envDir: '../..',
   plugins: [react()],
   preview: local,
   server: local,
