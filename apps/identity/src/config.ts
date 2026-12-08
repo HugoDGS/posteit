@@ -3,6 +3,8 @@ export interface IdentityConfig {
   databaseUrl: string;
   /** Adresse d'écoute gRPC : 127.0.0.1:50051 en local, 0.0.0.0:50051 en conteneur. */
   grpcUrl: string;
+  /** Clé privée Ed25519 (PEM) qui signe les jetons d'accès : `pnpm keys:jwt`. */
+  jwtPrivateKeyFile: string;
 }
 
 export class ConfigError extends Error {
@@ -13,6 +15,7 @@ export function loadConfig(env: NodeJS.ProcessEnv): IdentityConfig {
   return {
     databaseUrl: parseDatabaseUrl(env['IDENTITY_DB_URL']),
     grpcUrl: parseGrpcUrl(env['IDENTITY_GRPC_URL']),
+    jwtPrivateKeyFile: parseKeyFile(env['JWT_PRIVATE_KEY_FILE']),
   };
 }
 
@@ -46,6 +49,17 @@ function parseGrpcUrl(raw: string | undefined): string {
   if (match === null || port < 1 || port > 65_535) {
     throw new ConfigError(
       `IDENTITY_GRPC_URL doit être de la forme hôte:port, par exemple 127.0.0.1:50051, reçu « ${raw} ».`,
+    );
+  }
+
+  return raw;
+}
+
+/** Chemin seul : le fichier est lu et vérifié au démarrage, par loadSigningKey. */
+function parseKeyFile(raw: string | undefined): string {
+  if (raw === undefined || raw === '') {
+    throw new ConfigError(
+      'JWT_PRIVATE_KEY_FILE est manquante : créer la paire avec `pnpm keys:jwt`, voir .env.example.',
     );
   }
 

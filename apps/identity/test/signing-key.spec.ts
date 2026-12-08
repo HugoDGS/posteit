@@ -1,0 +1,70 @@
+import { calculateJwkThumbprint, exportJWK } from 'jose';
+import { createPublicKey, generateKeyPairSync } from 'node:crypto';
+import { mkdtemp, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { describe, expect, it } from 'vitest';
+
+import { loadSigningKey, signingKeyFromPem } from '../src/auth/signing-key.js';
+import { ConfigError } from '../src/config.js';
+
+function pem(type: 'ed25519' | 'rsa'): { private: string; public: string } {
+  const pair =
+    type === 'rsa'
+      ? generateKeyPairSync('rsa', { modulusLength: 2048 })
+      : generateKeyPairSync('ed25519');
+
+  return {
+    private: pair.privateKey.export({ format: 'pem', type: 'pkcs8' }),
+    public: pair.publicKey.export({ format: 'pem', type: 'spki' }),
+  };
+}
+
+describe('signingKeyFromPem', () => {
+  it('donne pour kid l’empreinte RFC 7638 de la clé publique', async () => {
+    const keys = pem('ed25519');
+    const { kid, privateKey } = await signingKeyFromPem(keys.private);
+
+    expect(privateKey.asymmetricKeyType).toBe('ed25519');
+    expect(kid).toBe(await calculateJwkThumbprint(await exportJWK(createPublicKey(keys.public))));
+  });
+
+  it('donne un kid différent pour une autre paire', async () => {
+    const first = await signingKeyFromPem(pem('ed25519').private);
+    const second = await signingKeyFromPem(pem('ed25519').private);
+
+    expect(first.kid).not.toBe(second.kid);
+  });
+
+  it('refuse une clé RSA', async () => {
+    await expect(signingKeyFromPem(pem('rsa').private)).rejects.toThrow(
+      /Ed25519 attendue, reçu rsa/,
+    );
+  });
+
+  it('refuse une clé publique ou un texte quelconque, sans citer le contenu', async () => {
+    for (const content of [pem('ed25519').public, 'pas une clé secrète-123']) {
+      const error: unknown = await signingKeyFromPem(content).catch((error: unknown) => error);
+
+      expect(error).toBeInstanceOf(ConfigError);
+      expect((error as Error).message).not.toContain('secrète-123');
+      expect((error as Error).message).not.toContain('BEGIN');
+    }
+  });
+});
+
+describe('loadSigningKey', () => {
+  it('lit la clé dans le fichier', async () => {
+    const directory = await mkdtemp(path.join(tmpdir(), 'identity-'));
+    const file = path.join(directory, 'jwt-private.pem');
+
+    await writeFile(file, pem('ed25519').private);
+    await expect(loadSigningKey(file)).resolves.toMatchObject({
+      kid: expect.any(String) as string,
+    });
+  });
+
+  it('indique comment créer la clé quand le fichier manque', async () => {
+    await expect(loadSigningKey('/nulle/part/jwt-private.pem')).rejects.toThrow(/pnpm keys:jwt/);
+  });
+});
