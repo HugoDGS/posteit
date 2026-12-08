@@ -97,7 +97,8 @@ describe('createGrpcApp', () => {
   afterAll(async () => {
     // Si beforeAll a échoué, ne pas masquer sa vraie erreur par une TypeError.
     if ((app as INestMicroservice | undefined) === undefined) return;
-    client.close();
+    // listen() a pu échouer avant la création du client.
+    (client as PingClient | undefined)?.close();
     await app.close();
   });
 
