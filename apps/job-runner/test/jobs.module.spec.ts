@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { JobRunnerConfig } from '../src/config.js';
 import type { ProcessorRegistry } from '../src/processors.js';
 
+import { HealthMonitor } from '../src/health.js';
 import { JobsModule } from '../src/jobs.module.js';
 import { PROCESSORS } from '../src/processors.js';
 import { QUEUE_NAMES } from '../src/queues.js';
@@ -60,7 +61,10 @@ describe('JobsModule.register', () => {
       notifications: [NotificationsProcessor],
     });
 
-    expect(module.providers).toStrictEqual([MatchingProcessor]);
+    expect(module.providers).toStrictEqual([
+      MatchingProcessor,
+      expect.objectContaining({ provide: HealthMonitor }),
+    ]);
   });
 
   it('signale une queue listée sans processeur, et elle seule', () => {
