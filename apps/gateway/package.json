@@ -23,6 +23,7 @@
     "class-transformer": "catalog:",
     "class-validator": "catalog:",
     "helmet": "catalog:",
+    "jose": "catalog:",
     "reflect-metadata": "catalog:",
     "rxjs": "catalog:"
   },

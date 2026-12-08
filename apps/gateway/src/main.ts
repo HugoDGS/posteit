@@ -5,12 +5,15 @@ import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 
 import { AppModule } from './app.module.js';
+import { loadVerificationKey } from './auth/verification-key.js';
 import { ConfigError, loadConfig } from './config.js';
 import { setupApp } from './setup.js';
 
 async function bootstrap(): Promise<void> {
   const config = loadConfig(process.env);
-  const app = await NestFactory.create(AppModule.register(config));
+  const app = await NestFactory.create(
+    AppModule.register(config, await loadVerificationKey(config.jwtPublicKeyFile)),
+  );
 
   setupApp(app, config);
   app.enableShutdownHooks();

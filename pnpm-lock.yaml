@@ -487,6 +487,9 @@ importers:
       helmet:
         specifier: 'catalog:'
         version: 8.3.0
+      jose:
+        specifier: 'catalog:'
+        version: 6.2.19
       reflect-metadata:
         specifier: 'catalog:'
         version: 0.2.2

@@ -10,18 +10,20 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AppModule } from '../src/app.module.js';
 import { loadConfig } from '../src/config.js';
 import { setupApp } from '../src/setup.js';
+import { createTestKeys } from './tokens.js';
 
 describe('gateway', () => {
   let app: INestApplication;
   let server: Server;
 
   beforeAll(async () => {
+    const keys = await createTestKeys();
     const moduleReference = await Test.createTestingModule({
-      imports: [AppModule.register({ identityGrpcUrl: '127.0.0.1:50051' })],
+      imports: [AppModule.register({ identityGrpcUrl: '127.0.0.1:50051' }, keys.verificationKey)],
     }).compile();
 
     app = moduleReference.createNestApplication();
-    setupApp(app, loadConfig({}));
+    setupApp(app, loadConfig({ JWT_PUBLIC_KEY_FILE: 'inutilisé' }));
     await app.init();
     server = app.getHttpServer() as Server;
   });

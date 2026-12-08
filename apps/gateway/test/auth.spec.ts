@@ -15,6 +15,7 @@ import { loadConfig } from '../src/config.js';
 import { IDENTITY_TIMEOUT_MS } from '../src/identity/identity.client.js';
 import { setupApp } from '../src/setup.js';
 import { FakeIdentity, grpcError } from './fake-identity.js';
+import { createTestKeys } from './tokens.js';
 
 const ada = {
   createdAt: { nanos: 0, seconds: 1_796_725_200 },
@@ -37,14 +38,15 @@ describe('routes d’authentification (faux identity en gRPC)', () => {
   let server: Server;
 
   beforeAll(async () => {
+    const keys = await createTestKeys();
     const identityGrpcUrl = await identity.start();
     const moduleReference = await Test.createTestingModule({
-      imports: [AppModule.register({ identityGrpcUrl })],
+      imports: [AppModule.register({ identityGrpcUrl }, keys.verificationKey)],
     }).compile();
 
     Logger.overrideLogger(false);
     app = moduleReference.createNestApplication();
-    setupApp(app, loadConfig({}));
+    setupApp(app, loadConfig({ JWT_PUBLIC_KEY_FILE: 'inutilisé' }));
     await app.init();
     server = app.getHttpServer() as Server;
   });

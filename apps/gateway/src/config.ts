@@ -5,6 +5,8 @@ export interface GatewayConfig {
   host: string;
   /** Adresse gRPC d'identity, au format hôte:port de @grpc/grpc-js. */
   identityGrpcUrl: string;
+  /** Clé publique Ed25519 des jetons d'accès, créée par `pnpm keys:jwt`. */
+  jwtPublicKeyFile: string;
   port: number;
 }
 
@@ -17,6 +19,7 @@ export function loadConfig(env: NodeJS.ProcessEnv): GatewayConfig {
     frontOrigin: parseOrigin(env['FRONT_ORIGIN']),
     host: env['GATEWAY_HOST'] ?? '127.0.0.1',
     identityGrpcUrl: parseGrpcUrl('IDENTITY_GRPC_URL', env['IDENTITY_GRPC_URL'], '127.0.0.1:50051'),
+    jwtPublicKeyFile: parseKeyFile(env['JWT_PUBLIC_KEY_FILE']),
     port: parsePort(env['GATEWAY_PORT']),
   };
 }
@@ -30,6 +33,16 @@ function parseGrpcUrl(name: string, raw: string | undefined, fallback: string): 
   if (match === null || port < 1 || port > 65_535) {
     throw new ConfigError(
       `${name} doit être de la forme hôte:port, par exemple ${fallback}, reçu « ${raw} ».`,
+    );
+  }
+
+  return raw;
+}
+
+function parseKeyFile(raw: string | undefined): string {
+  if (raw === undefined || raw === '') {
+    throw new ConfigError(
+      'JWT_PUBLIC_KEY_FILE est manquante : créer la paire avec `pnpm keys:jwt`, voir .env.example.',
     );
   }
 
