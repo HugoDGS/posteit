@@ -1,9 +1,5 @@
-import { ContractType, type Skill, WorkMode } from '@posteit/contracts/common';
-import {
-  type Coordinates,
-  type GetProfileRequest,
-  type UpsertProfileRequest,
-} from '@posteit/contracts/profile';
+import { ContractType, type Coordinates, type Skill, WorkMode } from '@posteit/contracts/common';
+import { type GetProfileRequest, type UpsertProfileRequest } from '@posteit/contracts/profile';
 import { GrpcStatus, rpcError } from '@posteit/utils';
 
 /** Profil validé, prêt à être enregistré : doublons retirés, textes normalisés. */

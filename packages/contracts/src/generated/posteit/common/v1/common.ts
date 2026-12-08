@@ -38,4 +38,36 @@ export interface Skill {
   label: string;
 }
 
+/** Localisation d'un profil ou d'une offre : une commune française. */
+export interface Location {
+  /** Nom de la commune, de 1 à 100 caractères. */
+  city: string;
+  /**
+   * Coordonnées de la commune, facultatives : si elles manquent, le matching
+   * compare les communes seulement.
+   */
+  coordinates:
+    | Coordinates
+    | undefined;
+  /**
+   * Code officiel géographique de la commune (INSEE, 5 caractères : 69123
+   * pour Lyon, 2A004 pour Ajaccio). C'est lui qui identifie la commune : le
+   * nom seul ne suffit pas, car beaucoup de noms existent dans plusieurs
+   * départements (Saint-Denis…). Le matching compare les codes quand les deux
+   * côtés en ont un, les noms sinon.
+   *
+   * Paris, Lyon et Marseille sont des communes (75056, 69123, 13055) : leurs
+   * arrondissements municipaux ne sont pas des localisations valides (#92).
+   */
+  inseeCode: string;
+}
+
+/** Coordonnées WGS 84, en degrés. */
+export interface Coordinates {
+  /** De -90 à 90. */
+  latitude: number;
+  /** De -180 à 180. */
+  longitude: number;
+}
+
 export const POSTEIT_COMMON_V1_PACKAGE_NAME = "posteit.common.v1";

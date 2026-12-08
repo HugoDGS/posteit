@@ -52,7 +52,7 @@ message Profile {
   repeated posteit.common.v1.Skill skills = 2;
   // Années d'expérience, de 0 à 50.
   int32 experience_years = 3;
-  Location location = 4;
+  posteit.common.v1.Location location = 4;
   // Modes de travail acceptés. Vide : aucune préférence.
   repeated posteit.common.v1.WorkMode work_modes = 5;
   // Types de contrat recherchés. Vide : aucune préférence.
@@ -60,33 +60,6 @@ message Profile {
   // Dernière modification : le matching s'en sert pour ne recalculer que
   // les profils modifiés.
   google.protobuf.Timestamp updated_at = 7;
-}
-
-message Location {
-  // Ville, de 1 à 100 caractères, choisie dans le jeu de données local
-  // des communes (aucune API de géolocalisation externe).
-  string city = 1;
-  // Coordonnées de la commune, facultatives en v1 : si elles manquent, le
-  // matching compare les villes seulement.
-  Coordinates coordinates = 2;
-  // Code officiel géographique de la commune (INSEE, 5 caractères : 69123
-  // pour Lyon, 2A004 pour Ajaccio). C'est lui qui identifie la commune : le
-  // nom seul ne suffit pas, car beaucoup de noms existent dans plusieurs
-  // départements (Saint-Denis…). Le matching compare les codes quand les deux
-  // côtés en ont un, les noms sinon.
-  //
-  // Vide tant que la table des communes n'est pas livrée (#92). Ensuite,
-  // UpsertProfile l'exige, vérifie qu'il existe dans la table, et écrit
-  // lui-même city et coordinates depuis la table : ceux reçus sont ignorés.
-  string insee_code = 3;
-}
-
-// Coordonnées WGS 84, en degrés.
-message Coordinates {
-  // De -90 à 90.
-  double latitude = 1;
-  // De -180 à 180.
-  double longitude = 2;
 }
 
 message GetProfileRequest {
@@ -106,7 +79,12 @@ message UpsertProfileRequest {
   string user_id = 1;
   repeated posteit.common.v1.Skill skills = 2;
   int32 experience_years = 3;
-  Location location = 4;
+  // La ville est choisie dans le jeu de données local des communes (aucune
+  // API de géolocalisation externe). insee_code est vide tant que la table
+  // des communes n'est pas livrée (#92). Ensuite, UpsertProfile l'exige,
+  // vérifie qu'il existe dans la table, et écrit lui-même city et
+  // coordinates depuis la table : ceux reçus sont ignorés.
+  posteit.common.v1.Location location = 4;
   repeated posteit.common.v1.WorkMode work_modes = 5;
   repeated posteit.common.v1.ContractType contract_types = 6;
 }
