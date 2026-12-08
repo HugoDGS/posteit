@@ -23,18 +23,14 @@ function parseDatabaseUrl(raw: string | undefined): string {
     );
   }
 
-  let url: URL;
-
-  try {
-    url = new URL(raw);
-  } catch {
-    throw new ConfigError('IDENTITY_DB_URL n’est pas une URL valide.');
-  }
-  if (url.protocol !== 'mongodb:' && url.protocol !== 'mongodb+srv:') {
-    throw new ConfigError('IDENTITY_DB_URL doit commencer par mongodb:// ou mongodb+srv://.');
+  // Pas de new URL() : il refuse les replica sets (mongodb://h1:27017,h2:27017/base).
+  if (!/^mongodb(?:\+srv)?:\/\/[^\s/]+/.test(raw)) {
+    throw new ConfigError(
+      'IDENTITY_DB_URL doit commencer par mongodb:// ou mongodb+srv://, suivi des hôtes.',
+    );
   }
   // Sans nom de base, Mongo écrirait dans « test » sans rien dire.
-  if (url.pathname.length <= 1) {
+  if (!/^mongodb(?:\+srv)?:\/\/[^\s/]+\/[^\s/?]+/.test(raw)) {
     throw new ConfigError('IDENTITY_DB_URL doit nommer la base, par exemple …:27018/identity.');
   }
 

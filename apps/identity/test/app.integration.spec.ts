@@ -1,14 +1,12 @@
 import 'reflect-metadata';
 import { type INestMicroservice, Logger } from '@nestjs/common';
-import { NestFactory } from '@nestjs/core';
-import { type MicroserviceOptions, Transport } from '@nestjs/microservices';
 import { getConnectionToken } from '@nestjs/mongoose';
-import { identityGrpcOptions } from '@posteit/contracts/identity';
 import { type Connection, ConnectionStates } from 'mongoose';
 import { randomBytes } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { AppModule } from '../src/app.module.js';
+import { createGrpcApp } from '../src/grpc-app.js';
 
 // Ces tests ont besoin d'un vrai Mongo : `pnpm infra`, puis IDENTITY_DB_URL.
 // Chaque fichier écrit dans une base jetable, supprimée à la fin.
@@ -23,21 +21,15 @@ describe.skipIf(skipWithoutMongo)('démarrage du service (gRPC + Mongo)', () => 
   databaseUrl.pathname = `/identity-test-${randomBytes(4).toString('hex')}`;
 
   beforeAll(async () => {
-    const root = AppModule.register({ databaseUrl: databaseUrl.href });
-    const transport: MicroserviceOptions = {
-      // Port 0 : le système en choisit un libre.
-      options: { ...identityGrpcOptions(), url: '127.0.0.1:0' },
-      transport: Transport.GRPC,
-    };
-
     Logger.overrideLogger(false);
-    // Nest type ses options comme une classe, mais attend un objet simple (usage de sa documentation).
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-class-instance-assignment -- voir ci-dessus
-    app = await NestFactory.createMicroservice(root, transport);
+    // Port 0 : le système en choisit un libre.
+    app = await createGrpcApp(AppModule.register({ databaseUrl: databaseUrl.href }), '127.0.0.1:0');
     await app.listen();
   });
 
   afterAll(async () => {
+    // Si beforeAll a échoué, ne pas masquer sa vraie erreur par une TypeError.
+    if ((app as INestMicroservice | undefined) === undefined) return;
     await app.get<Connection>(getConnectionToken()).dropDatabase();
     await app.close();
   });

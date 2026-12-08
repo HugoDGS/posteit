@@ -23,7 +23,6 @@
     "rxjs": "catalog:"
   },
   "devDependencies": {
-    "@nestjs/testing": "catalog:",
     "@posteit/tsconfig": "workspace:*",
     "@swc/core": "catalog:",
     "@types/node": "catalog:",

@@ -12,6 +12,12 @@ describe('loadConfig', () => {
     });
   });
 
+  it('accepte un replica set et des options', () => {
+    const url = 'mongodb://h1:27017,h2:27017/identity?replicaSet=rs0';
+
+    expect(loadConfig({ IDENTITY_DB_URL: url }).databaseUrl).toBe(url);
+  });
+
   it('accepte une adresse gRPC hôte:port', () => {
     expect(loadConfig({ IDENTITY_DB_URL: DB, IDENTITY_GRPC_URL: '0.0.0.0:50051' }).grpcUrl).toBe(
       '0.0.0.0:50051',
@@ -21,10 +27,12 @@ describe('loadConfig', () => {
   it.each([
     [undefined, /manquante/],
     ['', /manquante/],
-    ['pas une url', /pas une URL valide/],
+    ['pas une url', /mongodb:\/\//],
+    ['mongodb://', /mongodb:\/\//],
     ['postgres://127.0.0.1/identity', /mongodb:\/\//],
     ['mongodb://127.0.0.1:27018', /nommer la base/],
     ['mongodb://127.0.0.1:27018/', /nommer la base/],
+    ['mongodb://127.0.0.1:27018/?replicaSet=rs0', /nommer la base/],
   ])('refuse IDENTITY_DB_URL = %s', (value, message) => {
     expect(() => loadConfig({ IDENTITY_DB_URL: value })).toThrow(message);
     expect(() => loadConfig({ IDENTITY_DB_URL: value })).toThrow(ConfigError);
