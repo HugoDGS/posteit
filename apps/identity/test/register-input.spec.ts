@@ -1,0 +1,108 @@
+import { RpcException } from '@nestjs/microservices';
+import { type RegisterRequest, Role } from '@posteit/contracts/identity';
+import { GrpcStatus } from '@posteit/utils';
+import { describe, expect, it } from 'vitest';
+
+import { normalizeEmail, parseRegisterRequest } from '../src/users/register-input.js';
+
+const valid: RegisterRequest = {
+  email: '  Ada.Lovelace@Example.ORG ',
+  name: '  Ada Lovelace ',
+  password: 'correct horse battery',
+  role: Role.ROLE_CANDIDATE,
+};
+
+function errorOf(request: RegisterRequest): unknown {
+  try {
+    parseRegisterRequest(request);
+  } catch (error: unknown) {
+    return error;
+  }
+
+  throw new Error('aucune erreur levée');
+}
+
+function expectInvalid(request: RegisterRequest, message: RegExp): void {
+  const error = errorOf(request);
+
+  expect(error).toBeInstanceOf(RpcException);
+  const { code, message: text } = (error as RpcException).getError() as {
+    code: number;
+    message: string;
+  };
+
+  expect(code).toBe(GrpcStatus.INVALID_ARGUMENT);
+  expect(text).toMatch(message);
+}
+
+describe('parseRegisterRequest', () => {
+  it('normalise l’email et le nom, garde le mot de passe tel quel', () => {
+    expect(parseRegisterRequest({ ...valid, password: ' espaces gardés ' })).toEqual({
+      email: 'ada.lovelace@example.org',
+      name: 'Ada Lovelace',
+      password: ' espaces gardés ',
+      role: Role.ROLE_CANDIDATE,
+    });
+  });
+
+  it('accepte le rôle recruteur', () => {
+    expect(parseRegisterRequest({ ...valid, role: Role.ROLE_RECRUITER }).role).toBe(
+      Role.ROLE_RECRUITER,
+    );
+  });
+
+  it.each([Role.ROLE_ADMIN, Role.ROLE_UNSPECIFIED])('refuse le rôle %s', (role) => {
+    expectInvalid({ ...valid, role }, /Rôle interdit/);
+  });
+
+  it.each([
+    '',
+    'ada',
+    'ada@',
+    '@example.org',
+    'ada@example',
+    'ada lovelace@example.org',
+    'ada@@example.org',
+  ])('refuse l’email « %s »', (email) => {
+    expectInvalid({ ...valid, email }, /Email invalide/);
+  });
+
+  it('accepte un email de 254 caractères et refuse 255', () => {
+    const domain = '@example.org';
+
+    expect(
+      parseRegisterRequest({ ...valid, email: `${'a'.repeat(254 - domain.length)}${domain}` })
+        .email,
+    ).toHaveLength(254);
+    expectInvalid(
+      { ...valid, email: `${'a'.repeat(255 - domain.length)}${domain}` },
+      /Email invalide/,
+    );
+  });
+
+  it('compte le nom après trim, de 1 à 100 caractères', () => {
+    expectInvalid({ ...valid, name: ' '.repeat(3) }, /nom/);
+    expect(parseRegisterRequest({ ...valid, name: 'é'.repeat(100) }).name).toHaveLength(100);
+    expectInvalid({ ...valid, name: 'é'.repeat(101) }, /nom/);
+  });
+
+  it('accepte un mot de passe de 12 à 128 caractères, comptés en points de code', () => {
+    expectInvalid({ ...valid, password: 'a'.repeat(11) }, /mot de passe/);
+    expect(parseRegisterRequest({ ...valid, password: 'a'.repeat(12) }).password).toHaveLength(12);
+    // 128 emojis : 256 unités UTF-16, mais 128 caractères.
+    expect(() => parseRegisterRequest({ ...valid, password: '🔑'.repeat(128) })).not.toThrow();
+    expectInvalid({ ...valid, password: 'a'.repeat(129) }, /mot de passe/);
+  });
+
+  it('ne recopie jamais le mot de passe dans un message d’erreur', () => {
+    const error = errorOf({ ...valid, password: 'secret-court' + 'x'.repeat(200) });
+
+    expect(JSON.stringify((error as RpcException).getError())).not.toContain('secret-court');
+  });
+});
+
+describe('normalizeEmail', () => {
+  it('retire les espaces et passe en minuscules', () => {
+    expect(normalizeEmail(' ADA@Example.org\n')).toBe('ada@example.org');
+  });
+});

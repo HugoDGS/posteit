@@ -439,6 +439,9 @@ importers:
       '@posteit/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@posteit/utils':
+        specifier: workspace:*
+        version: link:../../packages/utils
       mongoose:
         specifier: 'catalog:'
         version: 9.13.1
