@@ -27,7 +27,7 @@ Les mises à jour Dependabot #22, #23 et #24 ont été testées en local puis fu
 | Prévu                                                      | Raison                                                                      | Reporté à |
 | ---------------------------------------------------------- | --------------------------------------------------------------------------- | --------- |
 | #14 identity : inscription, connexion (3 pts)              | le contrat devait être validé avant le code, et il l'a été en fin de séance | sprint 3  |
-| #15 gateway : routes d'authentification, guard JWT (5 pts) | dépend d'identity et du package `utils` du lot C, pas encore écrit          | sprint 3  |
+| #15 gateway : routes d'authentification, guard JWT (5 pts) | dépend d'identity et du package `utils` du lot C, livré au sprint 3 (#51)   | sprint 3  |
 
 ## Faits marquants
 
@@ -46,8 +46,8 @@ Les mises à jour Dependabot #22, #23 et #24 ont été testées en local puis fu
 | Mesure                                    |                                 Valeur |
 | ----------------------------------------- | -------------------------------------: |
 | PR fusionnées                             |                10 (et 3 de Dependabot) |
-| Commits sur `develop`, hors merges        |                                     35 |
-| Délai moyen d'une PR (ouverture → fusion) |                                 30 min |
+| Commits sur `develop`, hors merges        |     38, dont 3 préparés le 20 novembre |
+| Délai moyen d'une PR (ouverture → fusion) |                                 29 min |
 | Coverage du lot                           | 100 % des lignes (gateway, job-runner) |
 
 ## Rétrospective
@@ -60,7 +60,7 @@ Les mises à jour Dependabot #22, #23 et #24 ont été testées en local puis fu
 **À changer**
 
 - 22 points prévus pour 14 livrés : identity et gateway dépendaient de travaux pas encore faits (contrat, `utils`).
-- Une proposition technique (les contrats gRPC) n'avait été testée qu'en surface. Compiler et exécuter avant de proposer.
+- La proposition du lot A pour la structure des contrats gRPC et `identity.proto` n'avait été testée qu'en surface. Compiler et exécuter avant de proposer.
 
 **Action pour le prochain sprint**
 
