@@ -3,6 +3,8 @@ export interface GatewayConfig {
   frontOrigin: string;
   /** Adresse d'écoute : 127.0.0.1 en local, 0.0.0.0 dans un conteneur. */
   host: string;
+  /** Adresse gRPC d'identity, au format hôte:port de @grpc/grpc-js. */
+  identityGrpcUrl: string;
   port: number;
 }
 
@@ -14,8 +16,24 @@ export function loadConfig(env: NodeJS.ProcessEnv): GatewayConfig {
   return {
     frontOrigin: parseOrigin(env['FRONT_ORIGIN']),
     host: env['GATEWAY_HOST'] ?? '127.0.0.1',
+    identityGrpcUrl: parseGrpcUrl('IDENTITY_GRPC_URL', env['IDENTITY_GRPC_URL'], '127.0.0.1:50051'),
     port: parsePort(env['GATEWAY_PORT']),
   };
+}
+
+/** Format hôte:port de @grpc/grpc-js, sans schéma. */
+function parseGrpcUrl(name: string, raw: string | undefined, fallback: string): string {
+  if (raw === undefined || raw === '') return fallback;
+  const match = /^[^:\s/]+:(\d+)$/.exec(raw);
+  const port = Number(match?.[1]);
+
+  if (match === null || port < 1 || port > 65_535) {
+    throw new ConfigError(
+      `${name} doit être de la forme hôte:port, par exemple ${fallback}, reçu « ${raw} ».`,
+    );
+  }
+
+  return raw;
 }
 
 function parseOrigin(raw: string | undefined): string {
