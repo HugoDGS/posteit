@@ -4,9 +4,9 @@ import { describe, expect, it } from 'vitest';
 import { App } from '../src/App';
 
 describe('App', () => {
-  it('affiche le nom de la plateforme', () => {
+  it("affiche l'accueil à la racine du site", () => {
     render(<App />);
 
-    expect(screen.getByRole('heading', { name: 'Poste-it' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Poste-it' })).toBeInTheDocument();
   });
 });
