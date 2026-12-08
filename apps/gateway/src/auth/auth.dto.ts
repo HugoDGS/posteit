@@ -1,7 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { toDate } from '@posteit/contracts';
 import { Role, type User } from '@posteit/contracts/identity';
-import { IsEmail, IsIn, IsString, Length } from 'class-validator';
+import { IsEmail, IsIn, IsString, Length, MaxLength } from 'class-validator';
 
 /** Rôles qu'une inscription peut choisir : admin est réservé au seed. */
 const SELF_SERVICE_ROLES = ['candidate', 'recruiter'] as const;
@@ -14,25 +14,16 @@ const ROLE_NAMES = new Map<Role, RoleName>([
   [Role.ROLE_RECRUITER, 'recruiter'],
 ]);
 
-// Mêmes limites que identity.proto : la gateway refuse tôt, identity revérifie.
-export class RegisterDto {
-  @ApiProperty({ example: 'ada@example.org', maxLength: 254 })
-  @IsEmail({}, { message: 'Email invalide.' })
+export class LoginDto {
+  @ApiProperty({ example: 'ada@example.org' })
+  @IsString()
+  @MaxLength(254)
   email!: string;
 
-  @ApiProperty({ example: 'Ada Lovelace', maxLength: 100, minLength: 1 })
+  @ApiProperty({ format: 'password' })
   @IsString()
-  @Length(1, 100, { message: 'Le nom doit faire de 1 à 100 caractères.' })
-  name!: string;
-
-  @ApiProperty({ format: 'password', maxLength: 128, minLength: 12 })
-  @IsString()
-  @Length(12, 128, { message: 'Le mot de passe doit faire de 12 à 128 caractères.' })
+  @MaxLength(128)
   password!: string;
-
-  @ApiProperty({ enum: SELF_SERVICE_ROLES })
-  @IsIn(SELF_SERVICE_ROLES, { message: 'Rôle interdit : candidate ou recruiter uniquement.' })
-  role!: (typeof SELF_SERVICE_ROLES)[number];
 }
 
 export class UserDto {
@@ -53,6 +44,41 @@ export class UserDto {
 
   @ApiProperty({ enum: ['admin', 'candidate', 'recruiter'] })
   role!: RoleName;
+}
+
+export class LoginResponseDto {
+  @ApiProperty({ description: 'JWT EdDSA, à envoyer en « Authorization: Bearer … ».' })
+  accessToken!: string;
+
+  @ApiProperty({ description: 'Durée de validité du jeton, en secondes.', example: 900 })
+  expiresIn!: number;
+
+  @ApiProperty({ example: 'Bearer' })
+  tokenType!: 'Bearer';
+
+  @ApiProperty({ type: UserDto })
+  user!: UserDto;
+}
+
+// Mêmes limites que identity.proto : la gateway refuse tôt, identity revérifie.
+export class RegisterDto {
+  @ApiProperty({ example: 'ada@example.org', maxLength: 254 })
+  @IsEmail({}, { message: 'Email invalide.' })
+  email!: string;
+
+  @ApiProperty({ example: 'Ada Lovelace', maxLength: 100, minLength: 1 })
+  @IsString()
+  @Length(1, 100, { message: 'Le nom doit faire de 1 à 100 caractères.' })
+  name!: string;
+
+  @ApiProperty({ format: 'password', maxLength: 128, minLength: 12 })
+  @IsString()
+  @Length(12, 128, { message: 'Le mot de passe doit faire de 12 à 128 caractères.' })
+  password!: string;
+
+  @ApiProperty({ enum: SELF_SERVICE_ROLES })
+  @IsIn(SELF_SERVICE_ROLES, { message: 'Rôle interdit : candidate ou recruiter uniquement.' })
+  role!: (typeof SELF_SERVICE_ROLES)[number];
 }
 
 export function toRole(name: RegisterDto['role']): Role {
