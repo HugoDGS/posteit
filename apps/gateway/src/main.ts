@@ -10,7 +10,7 @@ import { setupApp } from './setup.js';
 
 async function bootstrap(): Promise<void> {
   const config = loadConfig(process.env);
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create(AppModule.register(config));
 
   setupApp(app, config);
   app.enableShutdownHooks();

@@ -16,7 +16,9 @@ describe('gateway', () => {
   let server: Server;
 
   beforeAll(async () => {
-    const moduleReference = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    const moduleReference = await Test.createTestingModule({
+      imports: [AppModule.register({ identityGrpcUrl: '127.0.0.1:50051' })],
+    }).compile();
 
     app = moduleReference.createNestApplication();
     setupApp(app, loadConfig({}));
