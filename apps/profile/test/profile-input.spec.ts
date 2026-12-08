@@ -16,7 +16,7 @@ const USER_ID = '6b17c03737b37677c98a8425';
 const valid: UpsertProfileRequest = {
   contractTypes: [ContractType.CONTRACT_TYPE_CDI],
   experienceYears: 3,
-  location: { city: ' Lyon ', coordinates: { latitude: 45.76, longitude: 4.84 } },
+  location: { city: ' Lyon ', coordinates: { latitude: 45.76, longitude: 4.84 }, inseeCode: '' },
   skills: [{ id: 'typescript', label: 'TypeScript' }],
   userId: USER_ID,
   workModes: [WorkMode.WORK_MODE_HYBRID],
@@ -146,7 +146,10 @@ describe('parseUpsertProfileRequest', () => {
     const city = 'é'.repeat(100);
 
     expect(
-      parseUpsertProfileRequest({ ...valid, location: { city, coordinates: undefined } }).location,
+      parseUpsertProfileRequest({
+        ...valid,
+        location: { city, coordinates: undefined, inseeCode: '' },
+      }).location,
     ).toEqual({ city });
   });
 
@@ -165,7 +168,10 @@ describe('parseUpsertProfileRequest', () => {
     const coordinates = { latitude: -90, longitude: 180 };
 
     expect(
-      parseUpsertProfileRequest({ ...valid, location: { city: 'Lyon', coordinates } }).location,
+      parseUpsertProfileRequest({
+        ...valid,
+        location: { city: 'Lyon', coordinates, inseeCode: '' },
+      }).location,
     ).toEqual({ city: 'Lyon', coordinates });
   });
 
