@@ -1,4 +1,4 @@
-import { Body, Controller, HttpCode, HttpStatus, Inject, Post } from '@nestjs/common';
+import { Body, Controller, Header, HttpCode, HttpStatus, Inject, Post } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiConflictResponse,
@@ -25,6 +25,8 @@ export class AuthController {
   @ApiUnauthorizedResponse({
     description: 'Email inconnu ou mot de passe faux : même réponse dans les deux cas.',
   })
+  // La réponse contient le jeton : aucun cache ne doit la garder (RFC 6749, § 5.1).
+  @Header('Cache-Control', 'no-store')
   @HttpCode(HttpStatus.OK)
   @Post('login')
   async login(@Body() body: LoginDto): Promise<LoginResponseDto> {
