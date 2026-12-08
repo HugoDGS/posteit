@@ -49,10 +49,10 @@ jobs:
       matrix:
         # La version minimale de "engines" et la version utilisée par l'équipe.
         node: ['24', '26']
+    # Images des services : les mêmes que le compose. Dependabot ne suit pas
+    # celles des workflows : à mettre à jour à la main avec docker-compose.yml.
     services:
-      # Pour les tests d'intégration du job-runner. Même image que le compose :
-      # Dependabot ne suit pas les images des services de workflow, donc à
-      # mettre à jour à la main en même temps que docker-compose.yml.
+      # Tests d'intégration du job-runner.
       redis:
         image: docker.io/library/redis:8.12.0-alpine
         ports: ['127.0.0.1:6379:6379']
@@ -61,6 +61,16 @@ jobs:
           --health-interval 2s
           --health-timeout 3s
           --health-retries 15
+      # Tests d'intégration des services : chacun crée puis supprime sa propre
+      # base dans cette instance.
+      mongo:
+        image: docker.io/library/mongo:9.0.4
+        ports: ['127.0.0.1:27017:27017']
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'db.runCommand({ping:1}).ok'"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -71,12 +81,14 @@ jobs:
       - run: pnpm test
         if: matrix.node != '26'
         env:
+          IDENTITY_DB_URL: mongodb://127.0.0.1:27017/identity
           REDIS_URL: redis://127.0.0.1:6379
       # La couverture ne dépend pas de la version de Node : mesurée une fois.
       # Pas de seuil bloquant pour l'instant (objectif v0.3 · MVP).
       - run: pnpm test:coverage
         if: matrix.node == '26'
         env:
+          IDENTITY_DB_URL: mongodb://127.0.0.1:27017/identity
           REDIS_URL: redis://127.0.0.1:6379
       - name: Résumé de la couverture
         if: matrix.node == '26'
