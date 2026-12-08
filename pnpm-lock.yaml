@@ -285,8 +285,8 @@ catalogs:
       specifier: 65.0.1
       version: 65.0.1
     globals:
-      specifier: 17.14.0
-      version: 17.14.0
+      specifier: 17.15.0
+      version: 17.15.0
     helmet:
       specifier: 8.3.0
       version: 8.3.0
@@ -330,8 +330,8 @@ catalogs:
       specifier: 7.3.2
       version: 7.3.2
     ts-proto:
-      specifier: 2.23.9
-      version: 2.23.9
+      specifier: 2.23.11
+      version: 2.23.11
     typescript:
       specifier: 6.0.3
       version: 6.0.3
@@ -718,7 +718,7 @@ importers:
         version: 7.8.2
       ts-proto:
         specifier: 'catalog:'
-        version: 2.23.9
+        version: 2.23.11
       typescript:
         specifier: 'catalog:'
         version: 6.0.3
@@ -763,7 +763,7 @@ importers:
         version: 65.0.1(eslint@9.39.5(jiti@2.7.0)(supports-color@7.2.0))
       globals:
         specifier: 'catalog:'
-        version: 17.14.0
+        version: 17.15.0
       typescript:
         specifier: 'catalog:'
         version: 6.0.3
@@ -2553,8 +2553,8 @@ packages:
     resolution: {integrity: sha512-oahGvuMGQlPw/ivIYBjVSrWAfWLBeku5tpPE2fOPLi+WHffIWbuh2tCjhyQhTBPMf5E9jDEH4FOmTYgYwbKwtQ==}
     engines: {node: '>=18'}
 
-  globals@17.14.0:
-    resolution: {integrity: sha512-UtdkTVyAJePQv0J2M9Xe4L0ruNSDV314XiIJsADI2Zf40bcdAonE/D/OhAU8AT99oij9mhLByb+NvA3QWZYgCg==}
+  globals@17.15.0:
+    resolution: {integrity: sha512-OyBOdPnzu9B2lFpums9/4wcyNHx4haAxY2X5PgO9LqCvXJgKYMMr/1y4TU7om/vTy4eYqRsVes1ZTJEJYKap8Q==}
     engines: {node: '>=18'}
 
   globalthis@1.0.4:
@@ -3652,8 +3652,8 @@ packages:
   ts-proto-descriptors@2.1.0:
     resolution: {integrity: sha512-S5EZYEQ6L9KLFfjSRpZWDIXDV/W7tAj8uW7pLsihIxyr62EAVSiKuVPwE8iWnr849Bqa53enex1jhDUcpgquzA==}
 
-  ts-proto@2.23.9:
-    resolution: {integrity: sha512-6oHtCJ4LsQb2NIxDmX3TGtfZty/RH7Bcc806e0pa2gQMoaU7s4um1M6N1PSJGK4PCJvPYe2l2mzGQdCbiVeFsQ==}
+  ts-proto@2.23.11:
+    resolution: {integrity: sha512-9b8TMdyT+TFqDglihuMnNOQxVhzGPksh3uopAscplJWsmpVUcI2CeNaDhZREV4rcUqArSrB/0qZQkgV42jSFlA==}
     hasBin: true
 
   tslib@2.8.1:
@@ -5531,7 +5531,7 @@ snapshots:
       bytes: 3.1.2
       eslint: 9.39.5(jiti@2.7.0)(supports-color@7.2.0)
       functional-red-black-tree: 1.0.1
-      globals: 17.14.0
+      globals: 17.15.0
       jsx-ast-utils-x: 0.1.0
       lodash.merge: 4.6.2
       minimatch: 11.0.10
@@ -5551,7 +5551,7 @@ snapshots:
       detect-indent: 7.0.2
       eslint: 9.39.5(jiti@2.7.0)(supports-color@7.2.0)
       find-up-simple: 1.0.1
-      globals: 17.14.0
+      globals: 17.15.0
       indent-string: 5.0.0
       is-builtin-module: 5.0.0
       jsesc: 3.1.0
@@ -5816,7 +5816,7 @@ snapshots:
 
   globals@14.0.0: {}
 
-  globals@17.14.0: {}
+  globals@17.15.0: {}
 
   globalthis@1.0.4:
     dependencies:
@@ -6945,7 +6945,7 @@ snapshots:
     dependencies:
       '@bufbuild/protobuf': 2.17.0
 
-  ts-proto@2.23.9:
+  ts-proto@2.23.11:
     dependencies:
       '@bufbuild/protobuf': 2.17.0
       case-anything: 2.1.13
