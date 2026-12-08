@@ -9,12 +9,3 @@ lint:
 breaking:
   use:
     - FILE
-  # Exception temporaire (#103) : Location et Coordinates passent de
-  # profile.v1 à common.v1, sans changer leurs champs, donc rien ne change
-  # sur le fil. Aucun client n'est encore déployé. À retirer dans la PR de
-  # contrat suivante : develop contiendra alors le déplacement.
-  ignore_only:
-    MESSAGE_NO_DELETE:
-      - proto/posteit/profile/v1/profile.proto
-    FIELD_SAME_TYPE:
-      - proto/posteit/profile/v1/profile.proto
