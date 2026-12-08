@@ -42,6 +42,7 @@ describe('createApiClient', () => {
       expect(url).toBe('https://gateway.test/offers/42');
       expect(init?.method).toBe('GET');
       expect(headers.get('Accept')).toBe('application/json');
+      expect(headers.has('Content-Type')).toBe(false);
     });
 
     it('envoie le corps en JSON', async () => {
@@ -138,6 +139,18 @@ describe('createApiClient', () => {
         },
         ok: false,
       });
+    });
+
+    it('ignore les messages qui ne sont pas du texte', async () => {
+      const { client } = clientReturning(
+        jsonResponse({ message: ['title must be a string', 42] }, { status: 400 }),
+      );
+
+      const result = await client.request('/offers', { body: {}, method: 'POST' });
+
+      expect(!result.ok && result.error.kind === 'http' && result.error.messages).toEqual([
+        'title must be a string',
+      ]);
     });
 
     it('reste une erreur HTTP sans corps JSON', async () => {

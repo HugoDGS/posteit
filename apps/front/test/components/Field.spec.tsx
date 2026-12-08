@@ -20,10 +20,13 @@ describe('Field', () => {
     expect(input).toHaveValue('Lyon');
   });
 
-  it("sans erreur, le champ n'est pas marqué invalide", () => {
+  it("sans erreur, le champ n'est ni marqué invalide ni relié à un message", () => {
     render(<Field label="Ville" />);
 
-    expect(screen.getByLabelText('Ville')).toHaveAttribute('aria-invalid', 'false');
+    const input = screen.getByLabelText('Ville');
+
+    expect(input).toHaveAttribute('aria-invalid', 'false');
+    expect(input).not.toHaveAttribute('aria-describedby');
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
