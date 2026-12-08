@@ -4,12 +4,17 @@ import 'reflect-metadata';
 import { Logger } from '@nestjs/common';
 
 import { AppModule } from './app.module.js';
+import { loadSigningKey } from './auth/signing-key.js';
 import { ConfigError, loadConfig } from './config.js';
 import { createGrpcApp } from './grpc-app.js';
 
 async function bootstrap(): Promise<void> {
   const config = loadConfig(process.env);
-  const app = await createGrpcApp(AppModule.register(config), config.grpcUrl);
+  const signingKey = await loadSigningKey(config.jwtPrivateKeyFile);
+  const app = await createGrpcApp(
+    AppModule.register({ databaseUrl: config.databaseUrl, signingKey }),
+    config.grpcUrl,
+  );
 
   app.enableShutdownHooks();
   await app.listen();

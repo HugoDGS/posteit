@@ -3,26 +3,36 @@ import { describe, expect, it } from 'vitest';
 import { ConfigError, loadConfig } from '../src/config.js';
 
 const DB = 'mongodb://127.0.0.1:27018/identity';
+const KEY = '../../.secrets/jwt-private.pem';
+const ENV = { IDENTITY_DB_URL: DB, JWT_PRIVATE_KEY_FILE: KEY };
 
 describe('loadConfig', () => {
   it('lit la base et prend 127.0.0.1:50051 par défaut', () => {
-    expect(loadConfig({ IDENTITY_DB_URL: DB })).toEqual({
+    expect(loadConfig(ENV)).toEqual({
       databaseUrl: DB,
       grpcUrl: '127.0.0.1:50051',
+      jwtPrivateKeyFile: KEY,
     });
   });
 
   it('accepte un replica set et des options', () => {
     const url = 'mongodb://h1:27017,h2:27017/identity?replicaSet=rs0';
 
-    expect(loadConfig({ IDENTITY_DB_URL: url }).databaseUrl).toBe(url);
+    expect(loadConfig({ ...ENV, IDENTITY_DB_URL: url }).databaseUrl).toBe(url);
   });
 
   it('accepte une adresse gRPC hôte:port', () => {
-    expect(loadConfig({ IDENTITY_DB_URL: DB, IDENTITY_GRPC_URL: '0.0.0.0:50051' }).grpcUrl).toBe(
+    expect(loadConfig({ ...ENV, IDENTITY_GRPC_URL: '0.0.0.0:50051' }).grpcUrl).toBe(
       '0.0.0.0:50051',
     );
   });
+
+  it.each([undefined, ''])(
+    'exige JWT_PRIVATE_KEY_FILE (%s) et dit comment créer la clé',
+    (value) => {
+      expect(() => loadConfig({ ...ENV, JWT_PRIVATE_KEY_FILE: value })).toThrow(/pnpm keys:jwt/);
+    },
+  );
 
   it.each([
     [undefined, /manquante/],

@@ -6,6 +6,7 @@
 .github
 .husky
 .env
+.secrets
 .env.*
 !.env.example
 *.log

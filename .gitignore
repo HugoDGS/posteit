@@ -4,8 +4,9 @@ dist/
 coverage/
 *.tsbuildinfo
 
-# Environnement
+# Environnement et secrets (clés des jetons : pnpm keys:jwt)
 .env
+.secrets/
 .env.*
 !.env.example
 

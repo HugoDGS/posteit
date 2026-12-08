@@ -19,6 +19,7 @@
     "@nestjs/mongoose": "catalog:",
     "@posteit/contracts": "workspace:*",
     "@posteit/utils": "workspace:*",
+    "jose": "catalog:",
     "mongoose": "catalog:",
     "reflect-metadata": "catalog:",
     "rxjs": "catalog:"

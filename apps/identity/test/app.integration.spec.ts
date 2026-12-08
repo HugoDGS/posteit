@@ -7,6 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { AppModule } from '../src/app.module.js';
 import { createGrpcApp } from '../src/grpc-app.js';
+import { testKeys } from './keys.js';
 
 // Ces tests ont besoin d'un vrai Mongo : `pnpm infra`, puis IDENTITY_DB_URL.
 // Chaque fichier écrit dans une base jetable, supprimée à la fin.
@@ -23,7 +24,12 @@ describe.skipIf(skipWithoutMongo)('démarrage du service (gRPC + Mongo)', () => 
   beforeAll(async () => {
     Logger.overrideLogger(false);
     // Port 0 : le système en choisit un libre.
-    app = await createGrpcApp(AppModule.register({ databaseUrl: databaseUrl.href }), '127.0.0.1:0');
+    const { signingKey } = await testKeys();
+
+    app = await createGrpcApp(
+      AppModule.register({ databaseUrl: databaseUrl.href, signingKey }),
+      '127.0.0.1:0',
+    );
     await app.listen();
   });
 

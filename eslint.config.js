@@ -6,7 +6,7 @@ import { defineConfig } from 'eslint/config';
 export default defineConfig(
   {
     extends: [base],
-    files: ['*.{js,ts}', '.github/scripts/**', 'packages/**'],
+    files: ['*.{js,ts}', '.github/scripts/**', 'packages/**', 'scripts/**'],
   },
   {
     extends: [react],

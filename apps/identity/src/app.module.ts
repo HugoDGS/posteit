@@ -1,8 +1,8 @@
 import { type DynamicModule, Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 
-import type { IdentityConfig } from './config.js';
-
+import { SIGNING_KEY, type SigningKey } from './auth/signing-key.js';
+import { TokenService } from './auth/token.service.js';
 import { IdentityController } from './identity.controller.js';
 import { UserRecord, UserSchema } from './users/user.schema.js';
 import { UsersService } from './users/users.service.js';
@@ -14,7 +14,7 @@ const CONNECTION = { retryAttempts: 5, retryDelay: 1000, serverSelectionTimeoutM
 
 @Module({})
 export class AppModule {
-  static register(config: Pick<IdentityConfig, 'databaseUrl'>): DynamicModule {
+  static register(config: { databaseUrl: string; signingKey: SigningKey }): DynamicModule {
     return {
       controllers: [IdentityController],
       imports: [
@@ -22,7 +22,11 @@ export class AppModule {
         MongooseModule.forFeature([{ name: UserRecord.name, schema: UserSchema }]),
       ],
       module: AppModule,
-      providers: [UsersService],
+      providers: [
+        UsersService,
+        TokenService,
+        { provide: SIGNING_KEY, useValue: config.signingKey },
+      ],
     };
   }
 }
