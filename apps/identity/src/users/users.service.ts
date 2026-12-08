@@ -1,13 +1,14 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { toTimestamp } from '@posteit/contracts';
-import { type User } from '@posteit/contracts/identity';
+import { type User, type UserSummary } from '@posteit/contracts/identity';
 import { GrpcStatus, rpcError } from '@posteit/utils';
-import { type HydratedDocument, Model, mongo } from 'mongoose';
+import { type HydratedDocument, Model, mongo, type Types } from 'mongoose';
 import { randomUUID } from 'node:crypto';
 
 import { hashPassword, verifyPassword } from './password.js';
 import { normalizeEmail, type RegisterInput } from './register-input.js';
+import { parseUserId, parseUserIds } from './user-ids.js';
 import { UserRecord } from './user.schema.js';
 
 const DUPLICATE_KEY = 11_000;
@@ -34,6 +35,31 @@ export class UsersService implements OnModuleInit {
     if (record === null || !valid) throw rpcError(GrpcStatus.UNAUTHENTICATED, INVALID_CREDENTIALS);
 
     return toUser(record);
+  }
+
+  /** GetUser : profil complet, pour /me. */
+  async findById(id: string): Promise<User> {
+    const record = await this.users.findById(parseUserId(id));
+
+    if (record === null) throw rpcError(GrpcStatus.NOT_FOUND, 'Utilisateur introuvable.');
+
+    return toUser(record);
+  }
+
+  /**
+   * GetUsers : résumés pour les autres services. La projection ne lit que le
+   * nom et le rôle : l'email et le hash ne sortent jamais de la base.
+   * Ids inconnus ignorés, ordre non garanti (identity.proto).
+   */
+  async findSummaries(ids: readonly string[]): Promise<UserSummary[]> {
+    const objectIds = parseUserIds(ids);
+
+    if (objectIds.length === 0) return [];
+    const records = await this.users
+      .find({ _id: { $in: objectIds } }, { name: 1, role: 1 })
+      .lean<{ _id: Types.ObjectId; name: string; role: UserRecord['role'] }[]>();
+
+    return records.map(({ _id, name, role }) => ({ id: _id.toHexString(), name, role }));
   }
 
   /**

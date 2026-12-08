@@ -1,7 +1,11 @@
 import { Controller } from '@nestjs/common';
-import { GrpcMethod } from '@nestjs/microservices';
 import {
-  IDENTITY_SERVICE_NAME,
+  type GetUserRequest,
+  type GetUserResponse,
+  type GetUsersRequest,
+  type GetUsersResponse,
+  type IdentityServiceController,
+  IdentityServiceControllerMethods,
   type LoginRequest,
   type LoginResponse,
   type RegisterRequest,
@@ -12,17 +16,24 @@ import { ACCESS_TOKEN_TTL_SECONDS, TokenService } from './auth/token.service.js'
 import { parseRegisterRequest } from './users/register-input.js';
 import { UsersService } from './users/users.service.js';
 
-// @GrpcMethod un par un tant que les quatre RPC ne sont pas écrites :
-// @IdentityServiceControllerMethods() les exige toutes. GetUser et GetUsers
-// répondent UNIMPLEMENTED en attendant.
+// Décorateur généré par ts-proto : branche les quatre RPC du contrat, et
+// l'interface fait échouer la compilation s'il en manque une.
 @Controller()
-export class IdentityController {
+@IdentityServiceControllerMethods()
+export class IdentityController implements IdentityServiceController {
   constructor(
     private readonly users: UsersService,
     private readonly tokens: TokenService,
   ) {}
 
-  @GrpcMethod(IDENTITY_SERVICE_NAME, 'Login')
+  async getUser(request: GetUserRequest): Promise<GetUserResponse> {
+    return { user: await this.users.findById(request.id) };
+  }
+
+  async getUsers(request: GetUsersRequest): Promise<GetUsersResponse> {
+    return { users: await this.users.findSummaries(request.ids) };
+  }
+
   async login(request: LoginRequest): Promise<LoginResponse> {
     const user = await this.users.authenticate(request.email, request.password);
 
@@ -33,7 +44,6 @@ export class IdentityController {
     };
   }
 
-  @GrpcMethod(IDENTITY_SERVICE_NAME, 'Register')
   async register(request: RegisterRequest): Promise<RegisterResponse> {
     return { user: await this.users.register(parseRegisterRequest(request)) };
   }
