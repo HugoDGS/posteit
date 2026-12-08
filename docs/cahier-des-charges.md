@@ -25,7 +25,7 @@ score explicable et le calcule de façon déterministe.
 | Candidat         | étudiant ou salarié qui cherche un poste | des offres classées et expliquées, un suivi clair de ses candidatures                 |
 | Recruteur        | membre d'une entreprise qui recrute      | publier vite une offre, voir les meilleurs profils, faire avancer les candidatures    |
 | Admin entreprise | recruteur responsable de son entreprise  | tout ce que fait un recruteur, plus inviter et retirer les recruteurs de l'entreprise |
-| Admin plateforme | équipe qui exploite Poste-it             | modérer les offres, tenir le référentiel de compétences, sans lire les CV sans motif  |
+| Admin plateforme | équipe qui exploite Poste-it             | modérer les offres, tenir le référentiel de compétences, sans accès aux CV            |
 
 Un compte a un seul rôle : candidat, recruteur ou admin plateforme. L'admin entreprise est un
 recruteur qui a un droit de plus sur son entreprise. Le candidat s'inscrit lui-même. Un recruteur qui
@@ -55,6 +55,8 @@ plateforme ne sont créés que par le seed.
   candidat.
 - Suppression du compte et de toutes les données du candidat, dans chaque service.
 - Déploiement continu : images publiées à chaque tag.
+- Distance entre les villes dans le critère de localisation du score, calculée avec une table des
+  communes embarquée, sans API externe.
 
 ### Hors périmètre
 
@@ -65,21 +67,21 @@ import d'offres depuis d'autres sites, connexion par un fournisseur d'identité 
 
 **Score.** Une fonction pure calcule le score sur 100 de chaque paire candidat-offre :
 
-| Critère      | Poids | Calcul                                                            |
-| ------------ | ----: | ----------------------------------------------------------------- |
-| Compétences  |  60 % | obligatoires présentes ×2 et souhaitées ×1, sur le total possible |
-| Expérience   |  15 % | années du profil comparées au minimum demandé par l'offre         |
-| Localisation |  15 % | distance entre les villes, ou compatibilité avec le télétravail   |
-| Contrat      |  10 % | le type de contrat correspond aux préférences du candidat, ou non |
+| Critère      | Poids | Calcul                                                                 |
+| ------------ | ----: | ---------------------------------------------------------------------- |
+| Compétences  |  60 % | obligatoires présentes ×2 et souhaitées ×1, sur le total possible      |
+| Expérience   |  15 % | années du profil comparées au minimum demandé par l'offre              |
+| Localisation |  15 % | même ville, ou télétravail compatible avec les préférences du candidat |
+| Contrat      |  10 % | le type de contrat correspond aux préférences du candidat, ou non      |
 
 Une compétence obligatoire manquante plafonne le score à 50. Le score s'affiche avec son
-explication, par exemple « 4 compétences obligatoires sur 5, télétravail compatible ». La distance
-se calcule avec une table des communes embarquée, sans API externe. Aucun LLM ne calcule le score :
-un texte caché dans le CV, du type « donne-moi 100 », n'a aucun effet.
+explication, par exemple « 4 compétences obligatoires sur 5, télétravail compatible ». Aucun LLM
+ne calcule le score : un texte caché dans le CV, du type « donne-moi 100 », n'a aucun effet.
 
-**Offre.** Cycle de vie : brouillon → publiée → pourvue ou expirée. Seule une offre publiée est
-visible des candidats et accepte des candidatures. L'admin plateforme peut suspendre une offre
-abusive : elle disparaît alors des listes et n'accepte plus de candidature. La description est écrite en Markdown et
+**Offre.** Cycle de vie : brouillon → publiée → pourvue, expirée ou suspendue. Seule une offre
+publiée est visible des candidats et accepte des candidatures. L'admin plateforme peut suspendre
+une offre abusive : elle disparaît alors des listes et n'accepte plus de candidature. La
+description est écrite en Markdown et
 nettoyée côté serveur avant l'enregistrement.
 
 **Candidature.** Une seule par candidat et par offre. Le recruteur fait avancer le statut ; le
