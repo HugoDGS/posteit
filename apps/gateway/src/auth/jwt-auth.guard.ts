@@ -8,15 +8,12 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
+import { TOKEN_AUDIENCE, TOKEN_ISSUER } from '@posteit/contracts/identity';
 import { jwtVerify } from 'jose';
 
 import type { RoleName } from './auth.dto.js';
 
 import { VERIFICATION_KEY, type VerificationKey } from './verification-key.js';
-
-/** Mêmes valeurs que dans le TokenService d'identity. */
-export const TOKEN_ISSUER = 'posteit-identity';
-export const TOKEN_AUDIENCE = 'posteit-gateway';
 
 /** Utilisateur authentifié, tiré du jeton : posé sur la requête par le guard. */
 export interface AuthUser {
@@ -71,7 +68,8 @@ export class JwtAuthGuard implements CanActivate {
   }
 
   private async verify(header: string | undefined): Promise<AuthUser> {
-    const token = /^Bearer ([\w-]+\.[\w-]+\.[\w-]+)$/.exec(header ?? '')?.[1];
+    // Schéma insensible à la casse (RFC 7235, § 2.1) : « bearer » est accepté.
+    const token = /^Bearer ([\w-]+\.[\w-]+\.[\w-]+)$/i.exec(header ?? '')?.[1];
 
     try {
       if (token === undefined) throw new Error('jeton absent');
