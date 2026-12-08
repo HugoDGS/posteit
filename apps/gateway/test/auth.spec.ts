@@ -135,4 +135,45 @@ describe('routes d’authentification (faux identity en gRPC)', () => {
       IDENTITY_TIMEOUT_MS + 3000,
     );
   });
+
+  describe('POST /auth/login', () => {
+    it('rend le jeton, son type, sa durée et l’utilisateur : 200', async () => {
+      identity.handlers['Login'] = () => ({ accessToken: 'a.b.c', expiresIn: 900, user: ada });
+      const response = await request(server)
+        .post('/auth/login')
+        .send({ email: 'ada@example.org', password: 'correct horse battery' })
+        .expect(200);
+
+      expect(response.body).toMatchObject({
+        accessToken: 'a.b.c',
+        expiresIn: 900,
+        tokenType: 'Bearer',
+        user: { id: ada.id, role: 'candidate' },
+      });
+    });
+
+    it.each([
+      ['un email de plus de 254 caractères', { email: 'a'.repeat(255) }],
+      ['un mot de passe de plus de 128 caractères', { password: 'a'.repeat(129) }],
+      ['un opérateur Mongo à la place du mot de passe', { password: { $ne: '' } }],
+    ])('refuse %s : 400, sans appeler identity', async (_, change) => {
+      await request(server)
+        .post('/auth/login')
+        .send({ email: 'ada@example.org', password: 'correct horse battery', ...change })
+        .expect(400);
+      expect(identity.calls).toEqual([]);
+    });
+
+    it('traduit UNAUTHENTICATED en 401, avec le message unique d’identity', async () => {
+      identity.handlers['Login'] = () => {
+        throw grpcError(status.UNAUTHENTICATED, 'Email ou mot de passe incorrect.');
+      };
+      const response = await request(server)
+        .post('/auth/login')
+        .send({ email: 'ada@example.org', password: 'mauvais' })
+        .expect(401);
+
+      expect(response.body).toMatchObject({ message: 'Email ou mot de passe incorrect.' });
+    });
+  });
 });

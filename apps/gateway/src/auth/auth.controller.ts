@@ -1,21 +1,40 @@
-import { Body, Controller, Inject, Post } from '@nestjs/common';
+import { Body, Controller, HttpCode, HttpStatus, Inject, Post } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiConflictResponse,
   ApiCreatedResponse,
   ApiGatewayTimeoutResponse,
+  ApiOkResponse,
   ApiTags,
+  ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
 import { type IdentityServiceClient } from '@posteit/contracts/identity';
 
 import { call, IDENTITY } from '../identity/identity.client.js';
-import { RegisterDto, toRole, toUserDto, UserDto } from './auth.dto.js';
+import { LoginDto, LoginResponseDto, RegisterDto, toRole, toUserDto, UserDto } from './auth.dto.js';
 
 @ApiGatewayTimeoutResponse({ description: 'identity ne répond pas à temps.' })
 @ApiTags('authentification')
 @Controller('auth')
 export class AuthController {
   constructor(@Inject(IDENTITY) private readonly identity: IdentityServiceClient) {}
+
+  @ApiOkResponse({ type: LoginResponseDto })
+  @ApiUnauthorizedResponse({
+    description: 'Email inconnu ou mot de passe faux : même réponse dans les deux cas.',
+  })
+  @HttpCode(HttpStatus.OK)
+  @Post('login')
+  async login(@Body() body: LoginDto): Promise<LoginResponseDto> {
+    const response = await call(this.identity.login(body));
+
+    return Object.assign(new LoginResponseDto(), {
+      accessToken: response.accessToken,
+      expiresIn: response.expiresIn,
+      tokenType: 'Bearer' as const,
+      user: toUserDto(response.user),
+    });
+  }
 
   @ApiBadRequestResponse({ description: 'Champ invalide, inconnu, ou rôle admin demandé.' })
   @ApiConflictResponse({ description: 'Email déjà utilisé.' })
