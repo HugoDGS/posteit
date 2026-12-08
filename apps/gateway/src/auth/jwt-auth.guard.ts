@@ -1,13 +1,16 @@
 import {
+  applyDecorators,
   type CanActivate,
   createParamDecorator,
   type ExecutionContext,
+  ForbiddenException,
   Inject,
   Injectable,
   SetMetadata,
   UnauthorizedException,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
+import { ApiBearerAuth, ApiForbiddenResponse, ApiUnauthorizedResponse } from '@nestjs/swagger';
 import { TOKEN_AUDIENCE, TOKEN_ISSUER } from '@posteit/contracts/identity';
 import { jwtVerify } from 'jose';
 
@@ -32,9 +35,27 @@ const TOKEN_ROLES = new Map<unknown, RoleName>([
   ['ROLE_RECRUITER', 'recruiter'],
 ]);
 const IS_PUBLIC = Symbol('isPublic');
+const ROLES = Symbol('roles');
 
-/** Route ouverte sans jeton. Toutes les autres l'exigent. */
+/**
+ * Route ouverte sans jeton. Toutes les autres l'exigent.
+ * Sans effet si la route a aussi @Roles(), sur elle ou sur sa classe : les rôles
+ * l'emportent, pour qu'un mélange des deux ferme la route au lieu de l'ouvrir.
+ */
 export const Public = () => SetMetadata(IS_PUBLIC, true);
+
+/**
+ * Route réservée à ces rôles : un jeton valide d'un autre rôle donne 403.
+ * Admin n'a aucun droit implicite : il doit être listé. Swagger affiche les
+ * rôles admis dans la réponse 403.
+ */
+export const Roles = (...roles: [RoleName, ...RoleName[]]) =>
+  applyDecorators(
+    SetMetadata(ROLES, roles),
+    ApiBearerAuth(),
+    ApiUnauthorizedResponse({ description: 'Jeton d’accès manquant, invalide ou expiré.' }),
+    ApiForbiddenResponse({ description: `Réservée aux rôles : ${roles.join(', ')}.` }),
+  );
 
 /** L'utilisateur du jeton, dans un contrôleur. */
 export const CurrentUser = createParamDecorator(
@@ -42,7 +63,8 @@ export const CurrentUser = createParamDecorator(
 );
 
 /**
- * Guard global : toute route exige un jeton d'accès valide, sauf @Public().
+ * Guard global : toute route exige un jeton d'accès valide, sauf @Public(),
+ * et un des rôles de @Roles() s'il y en a.
  * Toutes les erreurs donnent le même 401, sans dire ce qui cloche.
  */
 @Injectable()
@@ -53,18 +75,23 @@ export class JwtAuthGuard implements CanActivate {
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
-    const isPublic = this.reflector.getAllAndOverride<boolean | undefined>(IS_PUBLIC, [
-      context.getHandler(),
-      context.getClass(),
-    ]);
+    const targets = [context.getHandler(), context.getClass()];
+    const isPublic = this.reflector.getAllAndOverride<boolean | undefined>(IS_PUBLIC, targets);
+    const roles = this.reflector.getAllAndOverride<RoleName[] | undefined>(ROLES, targets);
 
-    if (isPublic === true) return true;
+    // Échec fermé : @Public() combiné à @Roles() exige quand même le jeton et le rôle.
+    if (isPublic === true && roles === undefined) return true;
 
     const request = context.switchToHttp().getRequest<AuthRequest>();
 
+    // 401 avant 403 : on ne dit rien des rôles à qui n'a pas de jeton valide.
     request.user = await this.verify(request.headers.authorization);
 
-    return request.user.id !== '';
+    if (roles !== undefined && !roles.includes(request.user.role)) {
+      throw new ForbiddenException('Votre rôle ne donne pas accès à cette ressource.');
+    }
+
+    return true;
   }
 
   private async verify(header: string | undefined): Promise<AuthUser> {
