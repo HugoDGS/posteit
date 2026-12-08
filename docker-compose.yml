@@ -77,6 +77,39 @@ services:
 
   # --- Applications (profil apps) ---
 
+  identity:
+    profiles: [apps]
+    build:
+      context: .
+      dockerfile: apps/identity/Dockerfile
+    image: localhost/posteit-identity:dev
+    restart: unless-stopped
+    environment:
+      IDENTITY_DB_URL: mongodb://identity-db:27017/identity
+      IDENTITY_GRPC_URL: 0.0.0.0:50051
+      JWT_PRIVATE_KEY_FILE: /run/secrets/jwt-private-key
+    # Aucun port publié : seule la gateway l'appelle, sur le réseau du compose.
+    secrets: [jwt-private-key]
+    depends_on:
+      identity-db:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, node, dist/healthcheck.js]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 40s
+    # scrypt prend 128 Mio par calcul, et Node en mène 4 en parallèle.
+    mem_limit: 640m
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    # Podman sans root uniquement (Docker ignore les clés x-) : l'utilisateur
+    # node du conteneur (1000) devient l'utilisateur de l'hôte, seul à pouvoir
+    # lire la clé privée (0600). Sinon, la clé serait illisible.
+    x-podman.uidmaps: ['0:1:1000', '1000:0:1', '1001:1001:64535']
+    x-podman.gidmaps: ['0:1:1000', '1000:0:1', '1001:1001:64535']
+
   job-runner:
     profiles: [apps]
     build:
@@ -97,6 +130,11 @@ services:
     read_only: true
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
+
+# Créée par `pnpm keys:jwt`, jamais commitée (.gitignore).
+secrets:
+  jwt-private-key:
+    file: .secrets/jwt-private.pem
 
 volumes:
   identity-db:
