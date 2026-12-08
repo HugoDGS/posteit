@@ -9,14 +9,37 @@ import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { AppModule } from '../src/app.module.js';
-import { type AuthUser, CurrentUser, Roles } from '../src/auth/jwt-auth.guard.js';
+import { type AuthUser, CurrentUser, Public, Roles } from '../src/auth/jwt-auth.guard.js';
 import { loadConfig } from '../src/config.js';
 import { setupApp } from '../src/setup.js';
 import { createTestKeys, signAccessToken, type TestKeys } from './tokens.js';
 
 // Routes de test, montées à côté des vraies : le guard global s'y applique.
+@Controller('test-roles-public')
+@Public()
+class PublicClassTestController {
+  @Get('open')
+  open(): string {
+    return 'ok';
+  }
+
+  @Get('recruiter')
+  @Roles('recruiter')
+  recruiter(): string {
+    return 'ok';
+  }
+}
+
 @Controller('test-roles')
 class RolesTestController {
+  // Erreur de copier-coller : les rôles doivent l'emporter.
+  @Get('public-recruiter')
+  @Public()
+  @Roles('recruiter')
+  publicRecruiter(): string {
+    return 'ok';
+  }
+
   @Get('recruiter')
   @Roles('recruiter')
   recruiter(@CurrentUser() user: AuthUser): AuthUser {
@@ -44,7 +67,7 @@ describe('guard de rôles', () => {
   beforeAll(async () => {
     keys = await createTestKeys();
     const moduleReference = await Test.createTestingModule({
-      controllers: [RolesTestController],
+      controllers: [RolesTestController, PublicClassTestController],
       imports: [AppModule.register({ identityGrpcUrl: '127.0.0.1:1' }, keys.verificationKey)],
     }).compile();
 
@@ -97,6 +120,25 @@ describe('guard de rôles', () => {
 
   it('répond 401, et non 403, sans jeton valide', async () => {
     await request(server).get('/test-roles/recruiter').expect(401);
+  });
+
+  it.each(['/test-roles/public-recruiter', '/test-roles-public/recruiter'])(
+    '%s : @Roles() l’emporte sur @Public(), la route reste fermée',
+    async (path) => {
+      await request(server).get(path).expect(401);
+      await request(server)
+        .get(path)
+        .set('Authorization', await as('candidate'))
+        .expect(403);
+      await request(server)
+        .get(path)
+        .set('Authorization', await as('recruiter'))
+        .expect(200);
+    },
+  );
+
+  it('laisse ouverte une route publique sans @Roles()', async () => {
+    await request(server).get('/test-roles-public/open').expect(200);
   });
 
   it('décrit dans Swagger les rôles admis et les erreurs', async () => {

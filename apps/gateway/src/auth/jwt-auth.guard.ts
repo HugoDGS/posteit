@@ -37,7 +37,11 @@ const TOKEN_ROLES = new Map<unknown, RoleName>([
 const IS_PUBLIC = Symbol('isPublic');
 const ROLES = Symbol('roles');
 
-/** Route ouverte sans jeton. Toutes les autres l'exigent. */
+/**
+ * Route ouverte sans jeton. Toutes les autres l'exigent.
+ * Sans effet si la route a aussi @Roles(), sur elle ou sur sa classe : les rôles
+ * l'emportent, pour qu'un mélange des deux ferme la route au lieu de l'ouvrir.
+ */
 export const Public = () => SetMetadata(IS_PUBLIC, true);
 
 /**
@@ -71,22 +75,17 @@ export class JwtAuthGuard implements CanActivate {
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
-    const isPublic = this.reflector.getAllAndOverride<boolean | undefined>(IS_PUBLIC, [
-      context.getHandler(),
-      context.getClass(),
-    ]);
+    const targets = [context.getHandler(), context.getClass()];
+    const isPublic = this.reflector.getAllAndOverride<boolean | undefined>(IS_PUBLIC, targets);
+    const roles = this.reflector.getAllAndOverride<RoleName[] | undefined>(ROLES, targets);
 
-    if (isPublic === true) return true;
+    // Échec fermé : @Public() combiné à @Roles() exige quand même le jeton et le rôle.
+    if (isPublic === true && roles === undefined) return true;
 
     const request = context.switchToHttp().getRequest<AuthRequest>();
 
     // 401 avant 403 : on ne dit rien des rôles à qui n'a pas de jeton valide.
     request.user = await this.verify(request.headers.authorization);
-
-    const roles = this.reflector.getAllAndOverride<RoleName[] | undefined>(ROLES, [
-      context.getHandler(),
-      context.getClass(),
-    ]);
 
     if (roles !== undefined && !roles.includes(request.user.role)) {
       throw new ForbiddenException('Votre rôle ne donne pas accès à cette ressource.');
