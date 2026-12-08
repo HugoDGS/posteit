@@ -1,0 +1,101 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { maskSecrets, REDACTED, SafeLogger } from '../src/index.js';
+
+const JWT =
+  'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI2NWYxIiwicm9sZSI6ImNhbmRpZGF0ZSJ9.c2lnbmF0dXJl';
+
+describe('maskSecrets', () => {
+  it.each([
+    ['Authorization: Bearer abc.def-123', `Authorization: Bearer ${REDACTED}`],
+    [`jeton reçu : ${JWT}`, `jeton reçu : ${REDACTED}`],
+    ['mongodb://app:hunter2@mongo:27017/profile', `mongodb://app:${REDACTED}@mongo:27017/profile`],
+    ['MONGO_PASSWORD=hunter2', `MONGO_PASSWORD=${REDACTED}`],
+    ['/reset?token=a1b2c3&lang=fr', `/reset?token=${REDACTED}&lang=fr`],
+    [
+      '{"password": "hunter2", "email": "a@b.fr"}',
+      `{"password": "${REDACTED}", "email": "a@b.fr"}`,
+    ],
+    ['refresh_token=xyz; Path=/', `refresh_token=${REDACTED}; Path=/`],
+  ])('masque %j', (input, expected) => {
+    expect(maskSecrets(input)).toBe(expected);
+  });
+
+  it('laisse un texte sans secret intact', () => {
+    const text = 'Profil 65f1 mis à jour : 12 compétences, Lyon.';
+
+    expect(maskSecrets(text)).toBe(text);
+  });
+});
+
+describe('SafeLogger', () => {
+  let output: string;
+
+  beforeEach(() => {
+    output = '';
+    const capture = (chunk: string | Uint8Array): boolean => {
+      output += String(chunk);
+
+      return true;
+    };
+
+    vi.spyOn(process.stdout, 'write').mockImplementation(capture);
+    vi.spyOn(process.stderr, 'write').mockImplementation(capture);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('masque les propriétés sensibles d’un objet, à toute profondeur', () => {
+    const body = { email: 'a@b.fr', password: 'hunter2', session: { refreshToken: 'r-123' } };
+
+    new SafeLogger('Test').log(body);
+
+    expect(output).toContain('a@b.fr');
+    expect(output).not.toContain('hunter2');
+    expect(output).not.toContain('r-123');
+    expect(body.password).toBe('hunter2');
+  });
+
+  it('masque les jetons dans un message texte', () => {
+    new SafeLogger().warn(`Jeton refusé : Bearer ${JWT}`);
+
+    expect(output).toContain(`Bearer ${REDACTED}`);
+    expect(output).not.toContain(JWT);
+  });
+
+  it('masque le message et la pile d’une erreur, sans modifier l’original', () => {
+    const error = new Error(`jeton invalide : ${JWT}`);
+
+    new SafeLogger('Test').error(error);
+
+    expect(output).toContain('jeton invalide');
+    expect(output).not.toContain(JWT);
+    expect(error.message).toContain(JWT);
+  });
+
+  it('masque la pile passée à part', () => {
+    new SafeLogger().error('Échec', `Error: token=abc\n    at main.js:1`, 'Test');
+
+    expect(output).toContain(`token=${REDACTED}`);
+    expect(output).not.toContain('token=abc');
+  });
+
+  it('masque la pile passée à part, en JSON', () => {
+    new SafeLogger('Test', { json: true }).error(
+      'Échec',
+      `Error: token=abc\n    at main.js:1`,
+      'Test',
+    );
+
+    expect(output).toContain(`token=${REDACTED}`);
+    expect(output).not.toContain('token=abc');
+  });
+
+  it('garde les autres options de NestJS', () => {
+    new SafeLogger('Test', { json: true }).log({ password: 'hunter2' });
+
+    expect(JSON.parse(output)).toMatchObject({ context: 'Test', message: { password: REDACTED } });
+  });
+});
