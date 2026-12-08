@@ -1,3 +1,4 @@
+export { createGrpcApp, type GrpcAppOptions } from './grpc-app.js';
 export {
   type GrpcError,
   GrpcExceptionFilter,

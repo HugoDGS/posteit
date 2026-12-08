@@ -1,0 +1,17 @@
+// Service minimal pour tester createGrpcApp sans dépendre des vrais contrats.
+
+syntax = "proto3";
+
+package posteit.test.v1;
+
+service PingService {
+  rpc Ping(PingRequest) returns (PingResponse);
+}
+
+message PingRequest {
+  string name = 1;
+}
+
+message PingResponse {
+  string message = 1;
+}
