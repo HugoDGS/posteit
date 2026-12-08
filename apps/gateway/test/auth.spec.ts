@@ -1,0 +1,138 @@
+import 'reflect-metadata';
+
+import type { INestApplication } from '@nestjs/common';
+import type { Server } from 'node:http';
+
+import { status } from '@grpc/grpc-js';
+import { Logger } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import { Role } from '@posteit/contracts/identity';
+import request from 'supertest';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+
+import { AppModule } from '../src/app.module.js';
+import { loadConfig } from '../src/config.js';
+import { IDENTITY_TIMEOUT_MS } from '../src/identity/identity.client.js';
+import { setupApp } from '../src/setup.js';
+import { FakeIdentity, grpcError } from './fake-identity.js';
+
+const ada = {
+  createdAt: { nanos: 0, seconds: 1_796_725_200 },
+  email: 'ada@example.org',
+  emailVerified: false,
+  id: '6b17d8f55a4f89216edec419',
+  name: 'Ada Lovelace',
+  role: Role.ROLE_CANDIDATE,
+};
+const registration = {
+  email: 'ada@example.org',
+  name: 'Ada Lovelace',
+  password: 'correct horse battery',
+  role: 'candidate',
+};
+
+describe('routes d’authentification (faux identity en gRPC)', () => {
+  const identity = new FakeIdentity();
+  let app: INestApplication;
+  let server: Server;
+
+  beforeAll(async () => {
+    const identityGrpcUrl = await identity.start();
+    const moduleReference = await Test.createTestingModule({
+      imports: [AppModule.register({ identityGrpcUrl })],
+    }).compile();
+
+    Logger.overrideLogger(false);
+    app = moduleReference.createNestApplication();
+    setupApp(app, loadConfig({}));
+    await app.init();
+    server = app.getHttpServer() as Server;
+  });
+
+  afterEach(() => {
+    identity.calls.length = 0;
+    identity.handlers = {};
+  });
+
+  afterAll(async () => {
+    await app.close();
+    await identity.stop();
+  });
+
+  describe('POST /auth/register', () => {
+    it('crée le compte : 201, rôle lisible, date ISO, jamais de hash', async () => {
+      identity.handlers['Register'] = () => ({ user: ada });
+      const response = await request(server).post('/auth/register').send(registration).expect(201);
+
+      expect(response.body).toEqual({
+        createdAt: '2026-12-08T10:20:00.000Z',
+        email: 'ada@example.org',
+        emailVerified: false,
+        id: ada.id,
+        name: 'Ada Lovelace',
+        role: 'candidate',
+      });
+      expect(identity.calls).toEqual([
+        { method: 'Register', request: { ...registration, role: Role.ROLE_CANDIDATE } },
+      ]);
+    });
+
+    it.each([
+      ['un email invalide', { email: 'ada' }],
+      [
+        'un email de plus de 254 caractères',
+        { email: `${'a'.repeat(64)}@${['b', 'c', 'd'].map((l) => l.repeat(63)).join('.')}.org` },
+      ],
+      ['un mot de passe trop court', { password: 'court' }],
+      ['le rôle admin', { role: 'admin' }],
+      ['un champ inconnu', { isAdmin: true }],
+      ['un opérateur Mongo à la place de l’email', { email: { $ne: '' } }],
+    ])('refuse %s : 400, sans appeler identity', async (_, change) => {
+      await request(server)
+        .post('/auth/register')
+        .send({ ...registration, ...change })
+        .expect(400);
+      expect(identity.calls).toEqual([]);
+    });
+
+    it('traduit ALREADY_EXISTS en 409, avec le message d’identity', async () => {
+      identity.handlers['Register'] = () => {
+        throw grpcError(status.ALREADY_EXISTS, 'Cet email est déjà utilisé.');
+      };
+      const response = await request(server).post('/auth/register').send(registration).expect(409);
+
+      expect(response.body).toMatchObject({
+        message: 'Cet email est déjà utilisé.',
+        statusCode: 409,
+      });
+    });
+
+    it('cache le détail d’une erreur interne d’identity : 500 générique', async () => {
+      identity.handlers['Register'] = () => {
+        throw grpcError(status.INTERNAL, 'MongoServerError: connexion perdue à identity-db:27017');
+      };
+      const response = await request(server).post('/auth/register').send(registration).expect(500);
+
+      expect(JSON.stringify(response.body)).not.toContain('Mongo');
+    });
+
+    it('refuse une réponse d’identity sans utilisateur : 500', async () => {
+      identity.handlers['Register'] = () => ({});
+      await request(server).post('/auth/register').send(registration).expect(500);
+    });
+
+    it(
+      'répond 504 si identity ne répond pas à temps',
+      async () => {
+        identity.handlers['Register'] = () =>
+          new Promise((resolve) =>
+            setTimeout(() => {
+              resolve({});
+            }, IDENTITY_TIMEOUT_MS + 1000),
+          );
+        await request(server).post('/auth/register').send(registration).expect(504);
+      },
+      IDENTITY_TIMEOUT_MS + 3000,
+    );
+  });
+});

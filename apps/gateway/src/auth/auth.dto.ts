@@ -1,0 +1,81 @@
+import { ApiProperty } from '@nestjs/swagger';
+import { toDate } from '@posteit/contracts';
+import { Role, type User } from '@posteit/contracts/identity';
+import { IsEmail, IsIn, IsString, Length } from 'class-validator';
+
+/** Rôles qu'une inscription peut choisir : admin est réservé au seed. */
+const SELF_SERVICE_ROLES = ['candidate', 'recruiter'] as const;
+
+type RoleName = 'admin' | 'candidate' | 'recruiter';
+
+const ROLE_NAMES = new Map<Role, RoleName>([
+  [Role.ROLE_ADMIN, 'admin'],
+  [Role.ROLE_CANDIDATE, 'candidate'],
+  [Role.ROLE_RECRUITER, 'recruiter'],
+]);
+
+// Mêmes limites que identity.proto : la gateway refuse tôt, identity revérifie.
+export class RegisterDto {
+  @ApiProperty({ example: 'ada@example.org', maxLength: 254 })
+  @IsEmail({}, { message: 'Email invalide.' })
+  email!: string;
+
+  @ApiProperty({ example: 'Ada Lovelace', maxLength: 100, minLength: 1 })
+  @IsString()
+  @Length(1, 100, { message: 'Le nom doit faire de 1 à 100 caractères.' })
+  name!: string;
+
+  @ApiProperty({ format: 'password', maxLength: 128, minLength: 12 })
+  @IsString()
+  @Length(12, 128, { message: 'Le mot de passe doit faire de 12 à 128 caractères.' })
+  password!: string;
+
+  @ApiProperty({ enum: SELF_SERVICE_ROLES })
+  @IsIn(SELF_SERVICE_ROLES, { message: 'Rôle interdit : candidate ou recruiter uniquement.' })
+  role!: (typeof SELF_SERVICE_ROLES)[number];
+}
+
+export class UserDto {
+  @ApiProperty({ example: '2026-12-08T10:00:00.000Z', format: 'date-time' })
+  createdAt!: string;
+
+  @ApiProperty({ example: 'ada@example.org' })
+  email!: string;
+
+  @ApiProperty()
+  emailVerified!: boolean;
+
+  @ApiProperty({ example: '6b17d8f55a4f89216edec419' })
+  id!: string;
+
+  @ApiProperty({ example: 'Ada Lovelace' })
+  name!: string;
+
+  @ApiProperty({ enum: ['admin', 'candidate', 'recruiter'] })
+  role!: RoleName;
+}
+
+export function toRole(name: RegisterDto['role']): Role {
+  return name === 'candidate' ? Role.ROLE_CANDIDATE : Role.ROLE_RECRUITER;
+}
+
+/** Réponse publique : jamais le hash, et un rôle lisible. */
+export function toUserDto(user: undefined | User): UserDto {
+  const createdAt = toDate(user?.createdAt);
+  // grpc-js rend null, et non undefined, pour un message absent.
+  const role = user ? ROLE_NAMES.get(user.role) : undefined;
+
+  // identity rend toujours un utilisateur complet : sinon, c'est un bug à remonter en 500.
+  if (!user || !createdAt || !role) {
+    throw new Error('Réponse d’identity incomplète');
+  }
+
+  return Object.assign(new UserDto(), {
+    createdAt: createdAt.toISOString(),
+    email: user.email,
+    emailVerified: user.emailVerified,
+    id: user.id,
+    name: user.name,
+    role,
+  });
+}
