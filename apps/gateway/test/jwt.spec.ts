@@ -7,12 +7,12 @@ import { status } from '@grpc/grpc-js';
 import { Logger } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { Role } from '@posteit/contracts/identity';
+import { TOKEN_AUDIENCE, TOKEN_ISSUER } from '@posteit/contracts/identity';
 import { SignJWT } from 'jose';
 import request from 'supertest';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 import { AppModule } from '../src/app.module.js';
-import { TOKEN_AUDIENCE, TOKEN_ISSUER } from '../src/auth/jwt-auth.guard.js';
 import { loadConfig } from '../src/config.js';
 import { setupApp } from '../src/setup.js';
 import { FakeIdentity, grpcError } from './fake-identity.js';
@@ -75,6 +75,14 @@ describe('guard JWT et GET /me (faux identity en gRPC)', () => {
       role: 'candidate',
     });
     expect(identity.calls).toEqual([{ method: 'GetUser', request: { id: ada.id } }]);
+  });
+
+  it('accepte le schéma « bearer » en minuscules (RFC 7235, § 2.1)', async () => {
+    identity.handlers['GetUser'] = () => ({ user: ada });
+    await request(server)
+      .get('/me')
+      .set('Authorization', `bearer ${await signAccessToken(keys)}`)
+      .expect(200);
   });
 
   it('traduit NOT_FOUND en 404 : le compte a été supprimé', async () => {

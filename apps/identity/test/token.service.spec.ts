@@ -1,13 +1,8 @@
-import { Role } from '@posteit/contracts/identity';
+import { Role, TOKEN_AUDIENCE, TOKEN_ISSUER } from '@posteit/contracts/identity';
 import { decodeProtectedHeader, jwtVerify } from 'jose';
 import { describe, expect, it } from 'vitest';
 
-import {
-  ACCESS_TOKEN_TTL_SECONDS,
-  TOKEN_AUDIENCE,
-  TOKEN_ISSUER,
-  TokenService,
-} from '../src/auth/token.service.js';
+import { ACCESS_TOKEN_TTL_SECONDS, TokenService } from '../src/auth/token.service.js';
 import { testKeys } from './keys.js';
 
 const user = { id: '6b17c03737b37677c98a8425', role: Role.ROLE_RECRUITER };

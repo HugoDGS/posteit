@@ -1,13 +1,11 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { Role } from '@posteit/contracts/identity';
+import { Role, TOKEN_AUDIENCE, TOKEN_ISSUER } from '@posteit/contracts/identity';
 import { SignJWT } from 'jose';
 
 import { SIGNING_KEY, type SigningKey } from './signing-key.js';
 
 /** Durée de vie d'un jeton d'accès : courte, le refresh token arrive en séance 4. */
 export const ACCESS_TOKEN_TTL_SECONDS = 15 * 60;
-export const TOKEN_ISSUER = 'posteit-identity';
-export const TOKEN_AUDIENCE = 'posteit-gateway';
 
 /** Rôles qu'un jeton peut porter : jamais UNSPECIFIED ni une valeur hors de l'enum. */
 const TOKEN_ROLES = new Set([Role.ROLE_ADMIN, Role.ROLE_CANDIDATE, Role.ROLE_RECRUITER]);

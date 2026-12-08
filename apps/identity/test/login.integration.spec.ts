@@ -1,9 +1,9 @@
 import { status } from '@grpc/grpc-js';
 import { type LoginResponse, Role } from '@posteit/contracts/identity';
+import { TOKEN_AUDIENCE, TOKEN_ISSUER } from '@posteit/contracts/identity';
 import { jwtVerify } from 'jose';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { TOKEN_AUDIENCE, TOKEN_ISSUER } from '../src/auth/token.service.js';
 import { INVALID_CREDENTIALS } from '../src/users/users.service.js';
 import { type Identity, skipWithoutMongo, startIdentity } from './harness.js';
 

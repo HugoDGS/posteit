@@ -1,7 +1,7 @@
+import { TOKEN_AUDIENCE, TOKEN_ISSUER } from '@posteit/contracts/identity';
 import { SignJWT } from 'jose';
 import { generateKeyPairSync, type KeyObject } from 'node:crypto';
 
-import { TOKEN_AUDIENCE, TOKEN_ISSUER } from '../src/auth/jwt-auth.guard.js';
 import { type VerificationKey, verificationKeyFromPem } from '../src/auth/verification-key.js';
 
 export interface TestKeys {
