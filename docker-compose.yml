@@ -125,9 +125,19 @@ services:
     depends_on:
       redis:
         condition: service_healthy
+    # La sonde lit le fichier témoin que le job-runner réécrit toutes les 5 s
+    # tant que Redis répond et que ses workers tournent (src/health.ts).
+    healthcheck:
+      test: [CMD, node, dist/healthcheck.js]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
     # Laisse le temps aux jobs en cours de finir après un docker stop.
     stop_grace_period: 30s
     read_only: true
+    # Seul endroit inscriptible : le fichier témoin, en mémoire.
+    tmpfs: [/tmp]
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
 
