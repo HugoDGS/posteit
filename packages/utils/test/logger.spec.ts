@@ -1,3 +1,4 @@
+import { inspect } from 'node:util';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { maskSecrets, REDACTED, SafeLogger } from '../src/index.js';
@@ -19,6 +20,41 @@ describe('maskSecrets', () => {
     ['refresh_token=xyz; Path=/', `refresh_token=${REDACTED}; Path=/`],
   ])('masque %j', (input, expected) => {
     expect(maskSecrets(input)).toBe(expected);
+  });
+
+  it('masque en entier une phrase de passe entre guillemets doubles (JSON)', () => {
+    expect(
+      maskSecrets('login {"email":"a@b.fr","password":"correct horse battery","role":"candidate"}'),
+    ).toBe(`login {"email":"a@b.fr","password":"${REDACTED}","role":"candidate"}`);
+  });
+
+  it('masque en entier une phrase de passe entre guillemets simples (util.inspect)', () => {
+    const logged = inspect({ email: 'a@b.fr', password: 'correct horse battery' });
+
+    expect(maskSecrets(logged)).toBe(`{ email: 'a@b.fr', password: '${REDACTED}' }`);
+  });
+
+  it('ne s’arrête pas à un guillemet échappé dans la valeur', () => {
+    const logged = JSON.stringify({ password: 'pass "word" secret', role: 'candidate' });
+
+    expect(maskSecrets(logged)).toBe(`{"password":"${REDACTED}","role":"candidate"}`);
+  });
+
+  it('masque jusqu’à la fin du texte une valeur dont le guillemet n’est pas fermé', () => {
+    expect(maskSecrets('corps tronqué : {"password":"correct horse')).toBe(
+      `corps tronqué : {"password":"${REDACTED}"`,
+    );
+  });
+
+  it('masque une clé privée PEM, même tronquée', () => {
+    const key = [
+      '-----BEGIN PRIVATE KEY-----',
+      'MC4CAQAwBQYDK2VwBCIEIA',
+      '-----END PRIVATE KEY-----',
+    ];
+
+    expect(maskSecrets(`clé : ${key.join('\n')} chargée`)).toBe(`clé : ${REDACTED} chargée`);
+    expect(maskSecrets(`clé : ${key.slice(0, 2).join('\n')}`)).toBe(`clé : ${REDACTED}`);
   });
 
   it('laisse un texte sans secret intact', () => {

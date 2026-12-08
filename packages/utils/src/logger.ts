@@ -35,10 +35,25 @@ const URL_CREDENTIALS = /(\b[a-z][\d+.a-z-]*:\/\/[^\s/:@]+:)[^\s/@]+@/gi;
 /**
  * `password=…` dans une URL, `"token": "…"` dans du JSON, `MONGO_PASSWORD=…`
  * dans une variable d'environnement : pas de \b au début, pour garder le
- * préfixe.
+ * préfixe (`token` couvre ainsi `access_token` et `refresh_token`).
+ *
+ * Une valeur entre guillemets est prise jusqu'au guillemet fermant, espaces et
+ * guillemets échappés compris : une phrase de passe est masquée en entier.
+ * Sans guillemet fermant (texte tronqué), jusqu'à la fin du texte.
  */
-const KEY_VALUE =
-  /(password|passwd|pwd|secret|token|access_token|refresh_token|api_?key)("?\s*[:=]\s*"?)[^\s"&,;}]+/gi;
+const DOUBLE_QUOTED =
+  /(passw(?:or)?d|pwd|secret|token|api_?key)(["']?\s*[:=]\s*)"(?:[^"\\]|\\.)*(?:"|$)/gi;
+const SINGLE_QUOTED =
+  /(passw(?:or)?d|pwd|secret|token|api_?key)(["']?\s*[:=]\s*)'(?:[^'\\]|\\.)*(?:'|$)/gi;
+/**
+ * Sans guillemets, rien n'indique où la valeur s'arrête : elle est prise
+ * jusqu'au premier espace. Elle ne commence pas par un guillemet, pour ne pas
+ * reprendre une valeur déjà masquée entre guillemets.
+ */
+const BARE_VALUE = /(passw(?:or)?d|pwd|secret|token|api_?key)(["']?\s*[:=]\s*)[^\s"'&,;}]+/gi;
+/** Une clé privée PEM, jusqu'à sa fin ou celle du texte si elle est tronquée. */
+const PEM_PRIVATE_KEY =
+  /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)/g;
 
 /**
  * Logger de toutes les apps : celui de NestJS, qui masque déjà les propriétés
@@ -94,15 +109,22 @@ export class SafeLogger extends ConsoleLogger {
 }
 
 /**
- * Masque les secrets reconnaissables dans un texte : jetons Bearer, JWT, mot
- * de passe d'une URL et valeurs nommées comme un mot de passe ou un jeton.
+ * Masque les secrets reconnaissables dans un texte : clés privées PEM, jetons
+ * Bearer, JWT, mot de passe d'une URL et valeurs nommées comme un mot de passe
+ * ou un jeton.
  */
 export function maskSecrets(text: string): string {
-  return text
-    .replaceAll(BEARER, `Bearer ${REDACTED}`)
-    .replaceAll(JWT, REDACTED)
-    .replaceAll(URL_CREDENTIALS, `$1${REDACTED}@`)
-    .replaceAll(KEY_VALUE, `$1$2${REDACTED}`);
+  return (
+    text
+      .replaceAll(PEM_PRIVATE_KEY, REDACTED)
+      .replaceAll(BEARER, `Bearer ${REDACTED}`)
+      .replaceAll(JWT, REDACTED)
+      .replaceAll(URL_CREDENTIALS, `$1${REDACTED}@`)
+      // Les guillemets sont gardés autour de [REDACTED] : le JSON reste lisible.
+      .replaceAll(DOUBLE_QUOTED, `$1$2"${REDACTED}"`)
+      .replaceAll(SINGLE_QUOTED, `$1$2'${REDACTED}'`)
+      .replaceAll(BARE_VALUE, `$1$2${REDACTED}`)
+  );
 }
 
 /**
