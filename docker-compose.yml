@@ -110,6 +110,36 @@ services:
     x-podman.uidmaps: ['0:1:1000', '1000:0:1', '1001:1001:64535']
     x-podman.gidmaps: ['0:1:1000', '1000:0:1', '1001:1001:64535']
 
+  gateway:
+    profiles: [apps]
+    build:
+      context: .
+      dockerfile: apps/gateway/Dockerfile
+    image: localhost/posteit-gateway:dev
+    restart: unless-stopped
+    environment:
+      GATEWAY_HOST: 0.0.0.0
+      GATEWAY_PORT: '3000'
+      FRONT_ORIGIN: ${FRONT_ORIGIN:-http://127.0.0.1:5173}
+      IDENTITY_GRPC_URL: identity:50051
+      JWT_PUBLIC_KEY_FILE: /run/secrets/jwt-public-key
+    # Le seul service publié, et sur la machine locale seulement.
+    ports: ['127.0.0.1:${GATEWAY_PORT:-3000}:3000']
+    secrets: [jwt-public-key]
+    depends_on:
+      identity:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, node, dist/healthcheck.js]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    mem_limit: 256m
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+
   job-runner:
     profiles: [apps]
     build:
@@ -145,6 +175,9 @@ services:
 secrets:
   jwt-private-key:
     file: .secrets/jwt-private.pem
+  # Pas secrète, mais montée de la même façon : un seul endroit pour les clés.
+  jwt-public-key:
+    file: .secrets/jwt-public.pem
 
 volumes:
   identity-db:
