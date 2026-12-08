@@ -1,5 +1,5 @@
 import { calculateJwkThumbprint, exportJWK } from 'jose';
-import { createPublicKey, generateKeyPairSync } from 'node:crypto';
+import { createPrivateKey, createPublicKey, generateKeyPairSync } from 'node:crypto';
 import { mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -27,6 +27,24 @@ describe('signingKeyFromPem', () => {
 
     expect(privateKey.asymmetricKeyType).toBe('ed25519');
     expect(kid).toBe(await calculateJwkThumbprint(await exportJWK(createPublicKey(keys.public))));
+  });
+
+  // Même vecteur que le test de la clé de vérification de la gateway : si l'un
+  // des deux calculs du kid change, l'un des deux tests échoue.
+  it('donne le kid de la RFC 8037 pour sa clé privée (annexes A.1 et A.3)', async () => {
+    const rfcPem = createPrivateKey({
+      format: 'jwk',
+      key: {
+        crv: 'Ed25519',
+        d: 'nWGxne_9WmC6hEr0kuwsxERJxWl7MmkZcDusAxyuf2A',
+        kty: 'OKP',
+        x: '11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo',
+      },
+    }).export({ format: 'pem', type: 'pkcs8' });
+
+    await expect(signingKeyFromPem(rfcPem)).resolves.toMatchObject({
+      kid: 'kPrK_qmxVWaYVA9wwBF6Iuo3vVzz7TxHCTwXBygrS4k',
+    });
   });
 
   it('donne un kid différent pour une autre paire', async () => {

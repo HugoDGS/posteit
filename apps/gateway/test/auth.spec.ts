@@ -152,6 +152,7 @@ describe('routes d’authentification (faux identity en gRPC)', () => {
         tokenType: 'Bearer',
         user: { id: ada.id, role: 'candidate' },
       });
+      expect(response.headers['cache-control']).toBe('no-store');
     });
 
     it.each([

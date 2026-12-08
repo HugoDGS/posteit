@@ -1,4 +1,4 @@
-import { Body, Controller, HttpCode, HttpStatus, Inject, Post } from '@nestjs/common';
+import { Body, Controller, Header, HttpCode, HttpStatus, Inject, Post } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiConflictResponse,
@@ -12,10 +12,12 @@ import { type IdentityServiceClient } from '@posteit/contracts/identity';
 
 import { call, IDENTITY } from '../identity/identity.client.js';
 import { LoginDto, LoginResponseDto, RegisterDto, toRole, toUserDto, UserDto } from './auth.dto.js';
+import { Public } from './jwt-auth.guard.js';
 
 @ApiGatewayTimeoutResponse({ description: 'identity ne répond pas à temps.' })
 @ApiTags('authentification')
 @Controller('auth')
+@Public()
 export class AuthController {
   constructor(@Inject(IDENTITY) private readonly identity: IdentityServiceClient) {}
 
@@ -23,6 +25,8 @@ export class AuthController {
   @ApiUnauthorizedResponse({
     description: 'Email inconnu ou mot de passe faux : même réponse dans les deux cas.',
   })
+  // La réponse contient le jeton : aucun cache ne doit la garder (RFC 6749, § 5.1).
+  @Header('Cache-Control', 'no-store')
   @HttpCode(HttpStatus.OK)
   @Post('login')
   async login(@Body() body: LoginDto): Promise<LoginResponseDto> {
