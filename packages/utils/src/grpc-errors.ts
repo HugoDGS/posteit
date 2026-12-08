@@ -34,8 +34,9 @@ export type GrpcStatus = (typeof GrpcStatus)[keyof typeof GrpcStatus];
 const CLIENT_CLOSED_REQUEST = 499;
 
 /**
- * Correspondance gRPC → HTTP, celle de Google (google.rpc.Code). Un code
- * inconnu donne 500.
+ * Correspondance gRPC → HTTP, celle de Google (google.rpc.Code). OK n'y est
+ * pas : une erreur qui porte ce code est un bug du service, et donne 500
+ * comme un code inconnu.
  */
 const HTTP_STATUS_BY_GRPC_STATUS: ReadonlyMap<number, number> = new Map([
   [GrpcStatus.ABORTED, HttpStatus.CONFLICT],
@@ -47,7 +48,6 @@ const HTTP_STATUS_BY_GRPC_STATUS: ReadonlyMap<number, number> = new Map([
   [GrpcStatus.INTERNAL, HttpStatus.INTERNAL_SERVER_ERROR],
   [GrpcStatus.INVALID_ARGUMENT, HttpStatus.BAD_REQUEST],
   [GrpcStatus.NOT_FOUND, HttpStatus.NOT_FOUND],
-  [GrpcStatus.OK, HttpStatus.OK],
   [GrpcStatus.OUT_OF_RANGE, HttpStatus.BAD_REQUEST],
   [GrpcStatus.PERMISSION_DENIED, HttpStatus.FORBIDDEN],
   [GrpcStatus.RESOURCE_EXHAUSTED, HttpStatus.TOO_MANY_REQUESTS],
@@ -131,16 +131,19 @@ export function rpcError(code: GrpcStatus, message: string): RpcException {
 /**
  * Traduit une erreur gRPC en exception HTTP. Les détails d'une erreur 4xx sont
  * écrits par le service pour le client (« offre introuvable ») et lui sont
- * renvoyés ; ceux d'une erreur 5xx peuvent révéler l'intérieur du service
- * (requête Mongo, pile) et sont remplacés par un message générique.
+ * renvoyés, ou son libellé HTTP s'ils sont vides ; ceux d'une erreur 5xx
+ * peuvent révéler l'intérieur du service (requête Mongo, pile) et sont
+ * remplacés par un message générique.
  */
 export function toHttpException(error: GrpcError): HttpException {
   const status = httpStatusFromGrpc(error.code);
-  const message =
-    status >= FIRST_SERVER_ERROR || error.details === '' ? INTERNAL_ERROR_MESSAGE : error.details;
+  const reason = STATUS_CODES[status] ?? 'Error';
+  let message = error.details;
 
-  return new HttpException(
-    { error: STATUS_CODES[status] ?? 'Error', message, statusCode: status },
-    status,
-  );
+  if (status >= FIRST_SERVER_ERROR) message = INTERNAL_ERROR_MESSAGE;
+  // Sans détails, une erreur 4xx reste une erreur du client : son libellé,
+  // comme NestJS le fait pour new NotFoundException().
+  else if (message === '') message = reason;
+
+  return new HttpException({ error: reason, message, statusCode: status }, status);
 }

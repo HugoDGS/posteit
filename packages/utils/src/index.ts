@@ -8,3 +8,4 @@ export {
   rpcError,
   toHttpException,
 } from './grpc-errors.js';
+export { maskSecrets, REDACTED, SafeLogger, SENSITIVE_KEYS } from './logger.js';
