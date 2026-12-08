@@ -17,6 +17,8 @@ const PASSWORD_MIN = 12;
 const PASSWORD_MAX = 128;
 // Volontairement simple : la vraie preuve est la vérification de l'email (lot B).
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/;
+// Retours à la ligne, tabulations… : le nom est repris dans les emails (lot B).
+const CONTROL_CHARACTER = /\p{Cc}/u;
 
 /** Même normalisation à l'inscription et à la connexion. */
 export function normalizeEmail(email: string): string {
@@ -36,6 +38,7 @@ export function parseRegisterRequest(request: RegisterRequest): RegisterInput {
   if (length(name) < 1 || length(name) > NAME_MAX) {
     invalid(`Le nom doit faire de 1 à ${NAME_MAX} caractères.`);
   }
+  if (CONTROL_CHARACTER.test(name)) invalid('Le nom contient un caractère interdit.');
   if (length(password) < PASSWORD_MIN || length(password) > PASSWORD_MAX) {
     invalid(`Le mot de passe doit faire de ${PASSWORD_MIN} à ${PASSWORD_MAX} caractères.`);
   }

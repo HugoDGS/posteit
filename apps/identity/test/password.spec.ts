@@ -44,6 +44,24 @@ describe('hashPassword et verifyPassword', () => {
     await expect(verifyPassword(decomposed, stored)).resolves.toBe(true);
   });
 
+  it('compare les formes de compatibilité comme un même mot de passe (NFKC)', async () => {
+    const fullWidth = '\uFF50\uFF41\uFF53\uFF53\uFF57\uFF4F\uFF52\uFF44 2026'; // ｐａｓｓｗｏｒｄ
+    const stored = await hashPassword('password 2026', FAST);
+
+    await expect(verifyPassword(fullWidth, stored)).resolves.toBe(true);
+  });
+
+  it.each([
+    ['N', { blockSize: 2, cost: 2 ** 18, parallelization: 1 }],
+    ['r', { ...FAST, blockSize: 16 }],
+    ['p', { ...FAST, parallelization: 2 }],
+  ])('refuse un hash valide dont %s dépasse les paramètres par défaut', async (_, parameters) => {
+    // Hash correct et bon mot de passe : seul le plafond peut faire échouer la vérification.
+    const stored = await hashPassword('correct horse battery', parameters);
+
+    await expect(verifyPassword('correct horse battery', stored)).resolves.toBe(false);
+  });
+
   it.each([
     '',
     'bcrypt$10$abc',

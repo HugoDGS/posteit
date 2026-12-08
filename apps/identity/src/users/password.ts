@@ -7,6 +7,11 @@ import { randomBytes, scrypt, type ScryptOptions, timingSafeEqual } from 'node:c
  * Paramètres minimaux recommandés par l'OWASP : N = 2^17, r = 8, p = 1, soit
  * 128 Mio de mémoire par calcul. Ils sont écrits dans chaque hash : on pourra
  * les relever sans invalider les mots de passe existants.
+ *
+ * Le mot de passe est normalisé en NFKC, comme le recommande le NIST
+ * (SP 800-63B) : un mot de passe tapé en caractères pleine largeur reste le
+ * même. Ce choix ne figure pas dans le hash : il ne peut plus changer une fois
+ * des comptes créés.
  */
 export interface ScryptParameters {
   blockSize: number;
@@ -60,6 +65,14 @@ export async function verifyPassword(password: string, stored: string): Promise<
   const expected = Buffer.from(parts[5] ?? '', 'base64url');
 
   if (salt.length !== SALT_LENGTH || expected.length !== KEY_LENGTH) return false;
+  // Plafond : un document corrompu avec N = 2^20 ferait allouer 1 Gio.
+  if (
+    cost > DEFAULT_PARAMETERS.cost ||
+    blockSize > DEFAULT_PARAMETERS.blockSize ||
+    parallelization > DEFAULT_PARAMETERS.parallelization
+  ) {
+    return false;
+  }
 
   try {
     const key = await derive(password, salt, { blockSize, cost, parallelization });
@@ -80,7 +93,7 @@ function derive(password: string, salt: Buffer, parameters: ScryptParameters): P
   };
 
   return new Promise((resolve, reject) => {
-    scrypt(password.normalize('NFC'), salt, KEY_LENGTH, options, (error, key) => {
+    scrypt(password.normalize('NFKC'), salt, KEY_LENGTH, options, (error, key) => {
       if (error === null) resolve(key);
       else reject(error);
     });

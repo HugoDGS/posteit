@@ -86,6 +86,13 @@ describe('parseRegisterRequest', () => {
     expectInvalid({ ...valid, name: 'é'.repeat(101) }, /nom/);
   });
 
+  it.each(['Ada\nLovelace', 'Ada\tLovelace', 'Ada\u0000Lovelace', 'Ada\u0085Lovelace'])(
+    'refuse un nom avec un caractère de contrôle : %j',
+    (name) => {
+      expectInvalid({ ...valid, name }, /caractère interdit/);
+    },
+  );
+
   it('accepte un mot de passe de 12 à 128 caractères, comptés en points de code', () => {
     expectInvalid({ ...valid, password: 'a'.repeat(11) }, /mot de passe/);
     expect(parseRegisterRequest({ ...valid, password: 'a'.repeat(12) }).password).toHaveLength(12);
