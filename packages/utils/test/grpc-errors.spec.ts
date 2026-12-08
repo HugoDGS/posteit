@@ -81,6 +81,10 @@ describe('httpStatusFromGrpc', () => {
   it('donne 500 pour un code inconnu', () => {
     expect(httpStatusFromGrpc(42)).toBe(500);
   });
+
+  it('donne 500 pour OK, qui ne devrait jamais accompagner une erreur', () => {
+    expect(httpStatusFromGrpc(GrpcStatus.OK)).toBe(500);
+  });
 });
 
 describe('toHttpException', () => {
@@ -107,10 +111,19 @@ describe('toHttpException', () => {
     });
   });
 
-  it('donne un message générique quand les détails sont vides', () => {
-    expect(toHttpException(grpcError(GrpcStatus.INVALID_ARGUMENT, '')).getResponse()).toMatchObject(
-      { message: INTERNAL_ERROR_MESSAGE, statusCode: 400 },
-    );
+  it('donne le libellé HTTP à une erreur 4xx sans détails', () => {
+    expect(toHttpException(grpcError(GrpcStatus.NOT_FOUND, '')).getResponse()).toEqual({
+      error: 'Not Found',
+      message: 'Not Found',
+      statusCode: 404,
+    });
+  });
+
+  it('donne le message générique à une erreur 5xx sans détails', () => {
+    expect(toHttpException(grpcError(GrpcStatus.INTERNAL, '')).getResponse()).toMatchObject({
+      message: INTERNAL_ERROR_MESSAGE,
+      statusCode: 500,
+    });
   });
 
   it('nomme un code HTTP sans libellé standard', () => {
