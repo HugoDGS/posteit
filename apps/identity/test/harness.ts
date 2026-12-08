@@ -3,13 +3,13 @@ import { credentials, loadPackageDefinition, type ServiceError } from '@grpc/grp
 import { loadSync } from '@grpc/proto-loader';
 import { Logger } from '@nestjs/common';
 import { identityGrpcOptions } from '@posteit/contracts/identity';
+import { createGrpcApp } from '@posteit/utils';
 import mongoose, { type Connection } from 'mongoose';
 import { type KeyObject, randomBytes } from 'node:crypto';
 import { createServer } from 'node:net';
 
 import { AppModule } from '../src/app.module.js';
 import { type SigningKey } from '../src/auth/signing-key.js';
-import { createGrpcApp } from '../src/grpc-app.js';
 import { testKeys } from './keys.js';
 
 // Les tests d'intégration ont besoin d'un vrai Mongo : `pnpm infra`, puis
@@ -49,7 +49,7 @@ export async function startIdentity(): Promise<Identity> {
   const root = AppModule.register({ databaseUrl: databaseUrl.href, signingKey: keys.signingKey });
 
   Logger.overrideLogger(false);
-  const app = await createGrpcApp(root, grpcUrl);
+  const app = await createGrpcApp(root, identityGrpcOptions(), grpcUrl);
 
   await app.listen();
 
@@ -68,7 +68,16 @@ export async function startIdentity(): Promise<Identity> {
   return {
     call: (method, request) =>
       new Promise((resolve, reject) => {
-        client[method]?.(request, (error, response) => {
+        const rpc = client[method];
+
+        // Sans ce rejet, une RPC absente du .proto laisserait le test attendre
+        // le délai de Vitest, sans dire pourquoi.
+        if (rpc === undefined) {
+          reject(new Error(`RPC inconnue : ${method}`));
+
+          return;
+        }
+        rpc.call(client, request, (error, response) => {
           if (error === null) resolve(response as never);
           else reject(error);
         });
