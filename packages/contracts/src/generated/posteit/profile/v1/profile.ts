@@ -51,7 +51,21 @@ export interface Location {
    * Coordonnées de la commune, facultatives en v1 : si elles manquent, le
    * matching compare les villes seulement.
    */
-  coordinates: Coordinates | undefined;
+  coordinates:
+    | Coordinates
+    | undefined;
+  /**
+   * Code officiel géographique de la commune (INSEE, 5 caractères : 69123
+   * pour Lyon, 2A004 pour Ajaccio). C'est lui qui identifie la commune : le
+   * nom seul ne suffit pas, car beaucoup de noms existent dans plusieurs
+   * départements (Saint-Denis…). Le matching compare les codes quand les deux
+   * côtés en ont un, les noms sinon.
+   *
+   * Vide tant que la table des communes n'est pas livrée (#92). Ensuite,
+   * UpsertProfile l'exige, vérifie qu'il existe dans la table, et écrit
+   * lui-même city et coordinates depuis la table : ceux reçus sont ignorés.
+   */
+  inseeCode: string;
 }
 
 /** Coordonnées WGS 84, en degrés. */
@@ -72,7 +86,8 @@ export interface GetProfileResponse {
 
 /**
  * Limites, sinon INVALID_ARGUMENT : user_id est un ObjectId ; 50 compétences
- * au plus, chacune avec un id non vide ; experience_years de 0 à 50 ;
+ * au plus, chacune avec un id non vide et un libellé de 100 caractères au
+ * plus ; experience_years de 0 à 50 ;
  * location présente ; coordonnées dans leurs bornes ; aucune valeur
  * UNSPECIFIED dans work_modes ni contract_types. Les doublons sont ignorés.
  */

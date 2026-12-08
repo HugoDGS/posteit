@@ -35,7 +35,11 @@ const updatedAt = new Date('2026-12-07T09:00:00.123Z');
 const complete = {
   contractTypes: [ContractType.CONTRACT_TYPE_CDI, ContractType.CONTRACT_TYPE_APPRENTICESHIP],
   experienceYears: 3,
-  location: { city: 'Lyon', coordinates: { latitude: 45.764, longitude: 4.8357 } },
+  location: {
+    city: 'Lyon',
+    coordinates: { latitude: 45.764, longitude: 4.8357 },
+    inseeCode: '69123',
+  },
   skills: [{ id: 'typescript', label: 'TypeScript' }],
   updatedAt: toTimestamp(updatedAt),
   userId: '6751f0c2a1b2c3d4e5f60718',
@@ -59,6 +63,8 @@ describe('ListProfiles, aller-retour avec les options du loader', () => {
     expect(profile).toMatchObject({
       contractTypes: [],
       experienceYears: 0,
+      // Code INSEE absent (profils d'avant #92) : chaîne vide, pas undefined.
+      location: { city: 'Brest', inseeCode: '' },
       skills: [],
       workModes: [],
     });
@@ -68,7 +74,11 @@ describe('ListProfiles, aller-retour avec les options du loader', () => {
     const [profile] = roundTrip({
       nextPageToken: '',
       profiles: [
-        { ...complete, location: { city: 'Brest', coordinates: undefined }, updatedAt: undefined },
+        {
+          ...complete,
+          location: { city: 'Brest', coordinates: undefined, inseeCode: '29019' },
+          updatedAt: undefined,
+        },
       ],
     }).profiles;
 
