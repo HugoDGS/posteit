@@ -68,7 +68,16 @@ export async function startIdentity(): Promise<Identity> {
   return {
     call: (method, request) =>
       new Promise((resolve, reject) => {
-        client[method]?.(request, (error, response) => {
+        const rpc = client[method];
+
+        // Sans ce rejet, une RPC absente du .proto laisserait le test attendre
+        // le délai de Vitest, sans dire pourquoi.
+        if (rpc === undefined) {
+          reject(new Error(`RPC inconnue : ${method}`));
+
+          return;
+        }
+        rpc.call(client, request, (error, response) => {
           if (error === null) resolve(response as never);
           else reject(error);
         });
