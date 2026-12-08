@@ -2,17 +2,19 @@
    Sa logique est dans config.ts et app.module.ts, testés ; lui est vérifié au démarrage réel. */
 import 'reflect-metadata';
 import { Logger } from '@nestjs/common';
+import { identityGrpcOptions } from '@posteit/contracts/identity';
+import { createGrpcApp } from '@posteit/utils';
 
 import { AppModule } from './app.module.js';
 import { loadSigningKey } from './auth/signing-key.js';
 import { ConfigError, loadConfig } from './config.js';
-import { createGrpcApp } from './grpc-app.js';
 
 async function bootstrap(): Promise<void> {
   const config = loadConfig(process.env);
   const signingKey = await loadSigningKey(config.jwtPrivateKeyFile);
   const app = await createGrpcApp(
     AppModule.register({ databaseUrl: config.databaseUrl, signingKey }),
+    identityGrpcOptions(),
     config.grpcUrl,
   );
 

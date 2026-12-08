@@ -1,12 +1,13 @@
 import 'reflect-metadata';
 import { type INestMicroservice, Logger } from '@nestjs/common';
 import { getConnectionToken } from '@nestjs/mongoose';
+import { identityGrpcOptions } from '@posteit/contracts/identity';
+import { createGrpcApp } from '@posteit/utils';
 import { type Connection, ConnectionStates } from 'mongoose';
 import { randomBytes } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { AppModule } from '../src/app.module.js';
-import { createGrpcApp } from '../src/grpc-app.js';
 import { testKeys } from './keys.js';
 
 // Ces tests ont besoin d'un vrai Mongo : `pnpm infra`, puis IDENTITY_DB_URL.
@@ -28,6 +29,7 @@ describe.skipIf(skipWithoutMongo)('démarrage du service (gRPC + Mongo)', () => 
 
     app = await createGrpcApp(
       AppModule.register({ databaseUrl: databaseUrl.href, signingKey }),
+      identityGrpcOptions(),
       '127.0.0.1:0',
     );
     await app.listen();
