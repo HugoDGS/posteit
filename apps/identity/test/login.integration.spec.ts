@@ -1,6 +1,10 @@
 import { status } from '@grpc/grpc-js';
-import { type LoginResponse, Role } from '@posteit/contracts/identity';
-import { TOKEN_AUDIENCE, TOKEN_ISSUER } from '@posteit/contracts/identity';
+import {
+  type LoginResponse,
+  Role,
+  TOKEN_AUDIENCE,
+  TOKEN_ISSUER,
+} from '@posteit/contracts/identity';
 import { jwtVerify } from 'jose';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
