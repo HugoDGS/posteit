@@ -60,7 +60,7 @@ describe('parseCreateOfferRequest', () => {
       description: 'Rejoignez-nous <script>alert(1)</script> [ici](javascript:alert(1))',
     });
 
-    expect(description).toBe('Rejoignez-nous alert(1) ici');
+    expect(description).toBe('Rejoignez-nous  ici');
   });
 
   it('ignore insee_code tant que la table des communes n’est pas branchée (#92)', () => {

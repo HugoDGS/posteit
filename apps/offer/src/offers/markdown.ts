@@ -29,6 +29,9 @@ interface Cut {
   start: number;
 }
 
+/** Un nœud de l'arbre Markdown, quel que soit son type. */
+type Node = ReturnType<typeof fromMarkdown>['children'][number];
+
 /** Le nettoyage n'a pas abouti en MAX_PASSES passes. */
 export class MarkdownCleaningError extends Error {
   override name = 'MarkdownCleaningError';
@@ -40,8 +43,8 @@ export class MarkdownCleaningError extends Error {
  * près : seuls les morceaux retirés changent.
  *
  * Le texte du HTML est gardé, sans ses balises : un recruteur qui colle
- * « <p>Nous recrutons</p> » garde « Nous recrutons ». Le contenu d'un bloc
- * <script> ou <style> est jeté.
+ * « <p>Nous recrutons</p> » garde « Nous recrutons ». Le contenu d'un
+ * <script> ou d'un <style> est jeté, en bloc comme au milieu d'une ligne.
  *
  * Retirer une balise peut en former une nouvelle (« <scr<b>ipt> » donne
  * « <script> ») : on recommence jusqu'à ce que plus rien ne change. Le
@@ -63,16 +66,19 @@ export function cleanMarkdown(source: string): string {
 function cleanOnce(source: string): string {
   const cuts: Cut[] = [];
 
-  visit(fromMarkdown(source, PARSE_OPTIONS), (node) => {
+  visit(fromMarkdown(source, PARSE_OPTIONS), (node, index, parent) => {
     const start = node.position?.start.offset;
     const end = node.position?.end.offset;
 
-    if (start === undefined || end === undefined) return CONTINUE;
+    if (start === undefined || end === undefined) return [CONTINUE];
 
     if (node.type === 'html') {
-      cuts.push({ end, replacement: textOfHtml(node.value), start });
+      const place = index === undefined || parent === undefined ? undefined : { index, parent };
+      const { cut, resumeAt } = htmlCut(node.value, { end, start }, place);
 
-      return SKIP;
+      cuts.push(cut);
+
+      return [SKIP, resumeAt];
     }
     if (node.type === 'link' && isUnsafe(node.url)) {
       // Le texte du lien est gardé, tel qu'il est écrit dans la source.
@@ -82,20 +88,20 @@ function cleanOnce(source: string): string {
 
       cuts.push({ end, replacement: text, start });
 
-      return SKIP;
+      return [SKIP];
     }
     if (node.type === 'image' && isUnsafe(node.url)) {
       cuts.push({ end, replacement: node.alt ?? '', start });
 
-      return SKIP;
+      return [SKIP];
     }
     if (node.type === 'definition' && isUnsafe(node.url)) {
       cuts.push({ end, replacement: '', start });
 
-      return SKIP;
+      return [SKIP];
     }
 
-    return CONTINUE;
+    return [CONTINUE];
   });
 
   // Les coupes ne se chevauchent pas : SKIP ne visite pas l'intérieur d'un
@@ -130,10 +136,68 @@ function cleanOnceWithinStack(source: string): string {
   }
 }
 
+/** Position de la balise fermante de `element` parmi les nœuds qui suivent `index`. */
+function closingSibling(
+  siblings: readonly Node[],
+  index: number,
+  element: string,
+): number | undefined {
+  const closingTag = new RegExp(String.raw`^</${element}\s*>$`, 'i');
+
+  for (let at = index + 1; at < siblings.length; at += 1) {
+    const sibling = siblings[at];
+
+    if (sibling?.type === 'html' && closingTag.test(sibling.value)) return at;
+  }
+
+  return undefined;
+}
+
+/**
+ * La coupe d'un nœud HTML : ses balises partent, son texte reste. Au milieu
+ * d'une ligne, chaque balise est un nœud à part et le contenu entre elles est
+ * du texte : celui d'un <script> ou d'un <style> part avec ses balises,
+ * jusqu'à la balise fermante, ou jusqu'à la fin du paragraphe si elle manque.
+ * `resumeAt` est alors le nœud où reprendre la visite, après la coupe.
+ */
+function htmlCut(
+  html: string,
+  at: Omit<Cut, 'replacement'>,
+  place: undefined | { index: number; parent: { children: readonly Node[] } },
+): { cut: Cut; resumeAt?: number } {
+  const element = openedNonTextElement(html);
+
+  if (element === undefined || place === undefined) {
+    return { cut: { ...at, replacement: textOfHtml(html) } };
+  }
+
+  const { index, parent } = place;
+  const siblings = parent.children;
+  const closing = closingSibling(siblings, index, element);
+  const last = siblings[closing ?? siblings.length - 1];
+
+  return {
+    cut: { end: last?.position?.end.offset ?? at.end, replacement: '', start: at.start },
+    resumeAt: closing === undefined ? siblings.length : closing + 1,
+  };
+}
+
 function isUnsafe(url: string): boolean {
   const compact = url.replaceAll(IGNORED_IN_SCHEME, '');
 
   return SCHEME.test(compact) && !SAFE_SCHEME.test(compact);
+}
+
+/**
+ * L'élément <script> ou <style> qu'ouvre ce morceau de HTML sans le refermer,
+ * comme une balise seule au milieu d'une ligne.
+ */
+function openedNonTextElement(html: string): string | undefined {
+  const element = NON_TEXT_ELEMENT.exec(html)?.[1]?.toLowerCase();
+
+  if (element === undefined || html.toLowerCase().includes(`</${element}`)) return undefined;
+
+  return element;
 }
 
 /**

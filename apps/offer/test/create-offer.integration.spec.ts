@@ -73,7 +73,7 @@ describe.skipIf(skipWithoutMongo)('CreateOffer, de bout en bout (gRPC + Mongo)',
       .collection('offers')
       .findOne({ _id: new Types.ObjectId(created?.id) });
 
-    expect(created?.description).toBe('## Missions\n\nDévelopper les écrans alert(1)de recherche.');
+    expect(created?.description).toBe('## Missions\n\nDévelopper les écrans de recherche.');
     expect(stored?.['description']).toBe(created?.description);
   });
 

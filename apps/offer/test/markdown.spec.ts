@@ -43,6 +43,29 @@ describe('cleanMarkdown', () => {
       expect(cleanMarkdown('<style>body { display: none }</style>\n\nSuite')).toBe('\n\nSuite');
     });
 
+    it.each([
+      ['au milieu d’une ligne', 'aaa <script>let a = 0;</script> bbb', 'aaa  bbb'],
+      ['en majuscules, avec un espace', 'a <STYLE>p{}</Style > b', 'a  b'],
+      ['dans un titre', '## Titre <script>x</script>', '## Titre '],
+      ['avec du Markdown dedans', 'a <script>[lien](/x) **b**</script> c', 'a  c'],
+      ['entre deux autres', 'a <script>1</script> b <style>2</style> c', 'a  b  c'],
+    ])('jette le contenu d’un <script> ou <style> %s', (_, source, cleaned) => {
+      expect(cleanMarkdown(source)).toBe(cleaned);
+    });
+
+    it('jette la fin du paragraphe d’un <script> jamais fermé, pas la suite', () => {
+      expect(cleanMarkdown('aaa <script>let a = 0; bbb\n\nSuite')).toBe('aaa \n\nSuite');
+    });
+
+    it('nettoie vite des milliers de <script> en ligne', () => {
+      const started = performance.now();
+
+      cleanMarkdown(`x ${'<script>a</script> b '.repeat(2000)}`);
+      cleanMarkdown(`x ${'<script>'.repeat(5000)}`);
+
+      expect(performance.now() - started).toBeLessThan(500);
+    });
+
     it('retire les commentaires HTML', () => {
       expect(cleanMarkdown('<!-- caché -->\n\nTexte')).toBe('\n\nTexte');
     });
