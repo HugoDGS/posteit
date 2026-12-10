@@ -1,0 +1,192 @@
+// Offres d'emploi et de stage : rédaction, publication, consultation.
+// Périmètre v1 (sprint S2) : créer un brouillon, lire une offre, lister les
+// offres page par page, changer le statut d'une offre.
+//
+// Évolutions prévues, sans casser le contrat (ajouts uniquement) :
+// - modifier un brouillon (UpdateOffer) ;
+// - recherche plein texte et filtres ville, contrat, mode de travail (S7) ;
+// - suspension par l'admin plateforme (modération, #54), par une RPC à part :
+//   ChangeOfferStatus reste celle du recruteur ;
+// - ListPublishedOffersRequest.updated_after, pour que le matching ne relise
+//   que les offres modifiées depuis son dernier calcul.
+//
+// Le service fait confiance à l'appelant pour user_id et company_id : la
+// gateway les prend dans le JWT et vérifie le rôle. offer vérifie
+// l'appartenance : un recruteur ne voit et ne modifie que les offres de son
+// entreprise (company_id de la requête égal à celui de l'offre).
+
+syntax = "proto3";
+
+package posteit.offer.v1;
+
+import "google/protobuf/timestamp.proto";
+import "posteit/common/v1/common.proto";
+
+service OfferService {
+  // Crée une offre en brouillon pour l'entreprise de l'appelant.
+  // Erreur : INVALID_ARGUMENT, voir les limites sur CreateOfferRequest.
+  rpc CreateOffer(CreateOfferRequest) returns (CreateOfferResponse);
+
+  // Une offre publiée est lisible par tous. Une offre dans un autre statut
+  // n'est lisible que par un recruteur de son entreprise : pour tout autre
+  // appelant, elle n'existe pas.
+  // Erreurs : INVALID_ARGUMENT (offer_id ou company_id qui n'est pas un
+  // ObjectId), NOT_FOUND (offre inconnue, ou non publiée et appelant hors de
+  // son entreprise : un concurrent n'apprend pas qu'un brouillon existe à
+  // cet id).
+  rpc GetOffer(GetOfferRequest) returns (GetOfferResponse);
+
+  // Offres publiées, de la plus récemment publiée à la plus ancienne : la
+  // liste des candidats, et le parcours des offres par le matching. Ne rend
+  // jamais une offre dans un autre statut.
+  // Erreur : INVALID_ARGUMENT (page_size négatif, page_token invalide ou
+  // expiré).
+  rpc ListPublishedOffers(ListPublishedOffersRequest) returns (ListPublishedOffersResponse);
+
+  // Offres de l'entreprise de l'appelant, dans tous les statuts ou ceux
+  // demandés, de la plus récemment créée à la plus ancienne.
+  // Erreur : INVALID_ARGUMENT (company_id qui n'est pas un ObjectId,
+  // page_size négatif, page_token invalide ou expiré, statut UNSPECIFIED).
+  rpc ListCompanyOffers(ListCompanyOffersRequest) returns (ListCompanyOffersResponse);
+
+  // Transitions permises au recruteur : brouillon → publiée, publiée →
+  // pourvue. EXPIRED est posé par le job d'expiration, SUSPENDED par l'admin
+  // plateforme : le recruteur ne peut ni les poser ni en sortir.
+  // Ce que l'appelant ne peut pas voir n'existe pas pour lui ; ce qu'il voit
+  // sans pouvoir le modifier lui est refusé.
+  // Erreurs : INVALID_ARGUMENT (identifiant qui n'est pas un ObjectId, statut
+  // UNSPECIFIED), NOT_FOUND (offre inconnue, ou non publiée d'une autre
+  // entreprise), PERMISSION_DENIED (offre publiée d'une autre entreprise),
+  // FAILED_PRECONDITION (transition interdite, ou statut déjà atteint).
+  rpc ChangeOfferStatus(ChangeOfferStatusRequest) returns (ChangeOfferStatusResponse);
+}
+
+// Cycle de vie : brouillon → publiée → pourvue, expirée ou suspendue. Seule
+// une offre publiée est visible des candidats et accepte des candidatures.
+enum OfferStatus {
+  OFFER_STATUS_UNSPECIFIED = 0;
+  OFFER_STATUS_DRAFT = 1;
+  OFFER_STATUS_PUBLISHED = 2;
+  // Le poste est pris : le recruteur arrête les candidatures.
+  OFFER_STATUS_FILLED = 3;
+  // La date d'expiration est passée (job de maintenance).
+  OFFER_STATUS_EXPIRED = 4;
+  // Retirée par l'admin plateforme (modération).
+  OFFER_STATUS_SUSPENDED = 5;
+}
+
+// Compétence d'une offre, obligatoire ou souhaitée. Le matching compte une
+// compétence obligatoire double, et plafonne le score à 50 s'il en manque une.
+message OfferSkill {
+  posteit.common.v1.Skill skill = 1;
+  bool mandatory = 2;
+}
+
+message Offer {
+  // ObjectId en chaîne.
+  string id = 1;
+  // Entreprise propriétaire (ObjectId de identity).
+  string company_id = 2;
+  // Recruteur qui a créé l'offre (ObjectId de identity).
+  string author_id = 3;
+  string title = 4;
+  // Markdown, nettoyé par le service avant l'enregistrement : tout HTML
+  // est retiré.
+  string description = 5;
+  posteit.common.v1.Location location = 6;
+  posteit.common.v1.ContractType contract_type = 7;
+  posteit.common.v1.WorkMode work_mode = 8;
+  repeated OfferSkill skills = 9;
+  // Expérience minimale demandée, en années, de 0 à 50 : mêmes bornes que
+  // Profile.experience_years, que le matching lui compare.
+  int32 min_experience_years = 10;
+  OfferStatus status = 11;
+  google.protobuf.Timestamp created_at = 12;
+  // Dernière modification, statut compris : le matching s'en sert pour ne
+  // recalculer que les offres modifiées.
+  google.protobuf.Timestamp updated_at = 13;
+  // Absente tant que l'offre n'a pas été publiée.
+  google.protobuf.Timestamp published_at = 14;
+  // Fixée à la publication, 60 jours après. Un job planifié BullMQ (queue
+  // maintenance) fait passer l'offre en EXPIRED une fois cette date passée.
+  // Absente tant que l'offre n'a pas été publiée.
+  google.protobuf.Timestamp expires_at = 15;
+}
+
+// Limites, sinon INVALID_ARGUMENT : company_id et user_id sont des
+// ObjectId ; title de 1 à 120 caractères ; description de 1 à 10 000
+// caractères ; location présente, avec une ville de 1 à 100 caractères ;
+// contract_type et work_mode autres que UNSPECIFIED ; de 1 à 30
+// compétences, chacune avec un id non vide et un libellé de 100 caractères
+// au plus, sans id en double ; min_experience_years de 0 à 50.
+message CreateOfferRequest {
+  // Entreprise de l'appelant, propriétaire de l'offre.
+  string company_id = 1;
+  // Recruteur appelant, auteur de l'offre.
+  string user_id = 2;
+  string title = 3;
+  string description = 4;
+  posteit.common.v1.Location location = 5;
+  posteit.common.v1.ContractType contract_type = 6;
+  posteit.common.v1.WorkMode work_mode = 7;
+  repeated OfferSkill skills = 8;
+  int32 min_experience_years = 9;
+}
+
+message CreateOfferResponse {
+  Offer offer = 1;
+}
+
+message GetOfferRequest {
+  string offer_id = 1;
+  // Entreprise de l'appelant. Vide pour un candidat ou un visiteur.
+  string company_id = 2;
+}
+
+message GetOfferResponse {
+  Offer offer = 1;
+}
+
+message ListPublishedOffersRequest {
+  // De 1 à 100. 0 : 20 par défaut. Au-delà de 100 : ramené à 100.
+  // Négatif : INVALID_ARGUMENT.
+  int32 page_size = 1;
+  // Vide pour la première page, sinon le next_page_token de la page
+  // précédente. Opaque : ne pas le construire ni le modifier.
+  string page_token = 2;
+}
+
+message ListPublishedOffersResponse {
+  repeated Offer offers = 1;
+  // Vide quand il n'y a plus de page.
+  string next_page_token = 2;
+}
+
+message ListCompanyOffersRequest {
+  // Entreprise de l'appelant.
+  string company_id = 1;
+  // Statuts à garder. Vide : tous les statuts.
+  repeated OfferStatus statuses = 2;
+  // Mêmes règles que dans ListPublishedOffersRequest.
+  int32 page_size = 3;
+  string page_token = 4;
+}
+
+message ListCompanyOffersResponse {
+  repeated Offer offers = 1;
+  string next_page_token = 2;
+}
+
+message ChangeOfferStatusRequest {
+  string offer_id = 1;
+  // Entreprise de l'appelant : elle doit être celle de l'offre.
+  string company_id = 2;
+  // Recruteur appelant.
+  string user_id = 3;
+  // Statut voulu : PUBLISHED ou FILLED.
+  OfferStatus status = 4;
+}
+
+message ChangeOfferStatusResponse {
+  Offer offer = 1;
+}
