@@ -26,7 +26,18 @@ export function Markdown({ children }: MarkdownProps) {
   );
 }
 
-/** Un lien écrit par un tiers : la page ouverte n'a pas accès à la nôtre. */
-function ExternalLink({ node: _node, ...props }: ComponentProps<'a'> & ExtraProps) {
-  return <a {...props} rel="nofollow noopener noreferrer" />;
+/**
+ * Un lien écrit par un tiers. Il s'ouvre dans un nouvel onglet, pour que la
+ * page en cours (un brouillon d'offre, par exemple) ne soit pas quittée, et
+ * la page ouverte n'a pas accès à la nôtre. Un lien dont l'adresse a été
+ * retirée (`javascript:`…) reste du texte : vide, il rechargerait la page.
+ */
+function ExternalLink({ children, href, node: _node, ...props }: ComponentProps<'a'> & ExtraProps) {
+  if (href === undefined || href === '') return <span>{children}</span>;
+
+  return (
+    <a {...props} href={href} rel="nofollow noopener noreferrer" target="_blank">
+      {children}
+    </a>
+  );
 }

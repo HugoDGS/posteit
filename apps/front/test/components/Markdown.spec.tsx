@@ -41,21 +41,20 @@ describe('Markdown', () => {
     expect(screen.getByText('Suite')).toBeInTheDocument();
   });
 
-  it('retire l’adresse d’un lien javascript:', () => {
-    render(<Markdown>{'[cliquez](javascript:alert(1))'}</Markdown>);
+  it('garde en texte seul un lien javascript:, sans lien vide qui rechargerait la page', () => {
+    const { container } = render(<Markdown>{'[cliquez](javascript:alert(1))'}</Markdown>);
 
-    expect(screen.getByText('cliquez')).not.toHaveAttribute(
-      'href',
-      expect.stringContaining('javascript'),
-    );
+    expect(screen.getByText('cliquez')).toBeInTheDocument();
+    expect(container.querySelector('a')).toBeNull();
   });
 
-  it('ouvre un lien sans donner accès à la page', () => {
+  it('ouvre un lien dans un nouvel onglet, sans donner accès à la page', () => {
     render(<Markdown>{'[Poste-it](https://example.org)'}</Markdown>);
 
-    expect(screen.getByRole('link', { name: 'Poste-it' })).toHaveAttribute(
-      'rel',
-      'nofollow noopener noreferrer',
-    );
+    const link = screen.getByRole('link', { name: 'Poste-it' });
+
+    expect(link).toHaveAttribute('href', 'https://example.org');
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(link).toHaveAttribute('rel', 'nofollow noopener noreferrer');
   });
 });
