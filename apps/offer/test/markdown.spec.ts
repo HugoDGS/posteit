@@ -109,6 +109,8 @@ describe('cleanMarkdown', () => {
       ['en casse mélangée', '[x](JaVaScRiPt:alert(1))'],
       ['écrit avec une entité', '[x](&#106;avascript:alert(1))'],
       ['entre chevrons', '[x](<javascript:alert(1)>)'],
+      ['coupé par une tabulation', '[x](java&#x09;script:alert(1))'],
+      ['coupé par un retour à la ligne', '[x](java&#10;script:alert(1))'],
       ['en vbscript:', '[x](vbscript:msgbox(1))'],
     ])('retire un lien dangereux %s', (_, source) => {
       expect(cleanMarkdown(source)).toBe('x');

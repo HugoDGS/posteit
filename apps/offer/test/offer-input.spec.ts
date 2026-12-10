@@ -100,6 +100,28 @@ describe('parseCreateOfferRequest', () => {
     ['localisation absente', { location: undefined }, /localisation/],
     ['ville vide', { location: { city: ' ', coordinates: undefined, inseeCode: '' } }, /ville/],
     [
+      'latitude NaN',
+      {
+        location: {
+          city: 'Lyon',
+          coordinates: { latitude: Number.NaN, longitude: 0 },
+          inseeCode: '',
+        },
+      },
+      /latitude/,
+    ],
+    [
+      'longitude NaN',
+      {
+        location: {
+          city: 'Lyon',
+          coordinates: { latitude: 0, longitude: Number.NaN },
+          inseeCode: '',
+        },
+      },
+      /longitude/,
+    ],
+    [
       'latitude hors bornes',
       { location: { city: 'Lyon', coordinates: { latitude: 91, longitude: 0 }, inseeCode: '' } },
       /latitude/,
