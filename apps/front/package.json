@@ -15,6 +15,7 @@
     "react": "catalog:",
     "react-aria-components": "catalog:",
     "react-dom": "catalog:",
+    "react-markdown": "catalog:",
     "react-router": "catalog:"
   },
   "devDependencies": {
