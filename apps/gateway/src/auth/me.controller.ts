@@ -8,7 +8,8 @@ import {
 } from '@nestjs/swagger';
 import { type IdentityServiceClient } from '@posteit/contracts/identity';
 
-import { call, IDENTITY } from '../identity/identity.client.js';
+import { call } from '../grpc/call.js';
+import { IDENTITY } from '../identity/identity.client.js';
 import { toUserDto, UserDto } from './auth.dto.js';
 import { type AuthUser, CurrentUser } from './jwt-auth.guard.js';
 

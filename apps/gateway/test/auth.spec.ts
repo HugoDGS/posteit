@@ -12,7 +12,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 import { AppModule } from '../src/app.module.js';
 import { loadConfig } from '../src/config.js';
-import { IDENTITY_TIMEOUT_MS } from '../src/identity/identity.client.js';
+import { GRPC_TIMEOUT_MS } from '../src/grpc/call.js';
 import { setupApp } from '../src/setup.js';
 import { FakeIdentity, grpcError } from './fake-identity.js';
 import { createTestKeys } from './tokens.js';
@@ -171,11 +171,11 @@ describe('routes d’authentification (faux identity en gRPC)', () => {
           new Promise((resolve) =>
             setTimeout(() => {
               resolve({});
-            }, IDENTITY_TIMEOUT_MS + 1000),
+            }, GRPC_TIMEOUT_MS + 1000),
           );
         await request(server).post('/auth/register').send(registration).expect(504);
       },
-      IDENTITY_TIMEOUT_MS + 3000,
+      GRPC_TIMEOUT_MS + 3000,
     );
   });
 
