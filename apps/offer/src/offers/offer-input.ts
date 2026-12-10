@@ -21,10 +21,11 @@ const TITLE_MAX = 120;
 const DESCRIPTION_MAX = 10_000;
 const CITY_MAX = 100;
 const SKILLS_MAX = 30;
+const SKILL_ID_MAX = 100;
 const SKILL_LABEL_MAX = 100;
 const EXPERIENCE_MAX = 50;
 const OBJECT_ID = /^[\da-f]{24}$/i;
-// Retours à la ligne, tabulations… : un titre ou une ville n'en contient pas.
+// Retours à la ligne, tabulations… : un titre, une ville ou une compétence n'en contient pas.
 const CONTROL_CHARACTER = /\p{Cc}/u;
 
 const CONTRACT_TYPES: ReadonlySet<number> = new Set([
@@ -148,7 +149,11 @@ function parseObjectId(id: string, message: string): string {
   return id.toLowerCase();
 }
 
-/** De 1 à 30 compétences, chacune avec un id non vide, sans id en double. */
+/**
+ * De 1 à 30 compétences, chacune avec un id et un libellé de 1 à 100
+ * caractères, sans caractère de contrôle, sans id en double. Le libellé est
+ * copié du référentiel : il n'est jamais vide, et le schéma l'exige.
+ */
 function parseSkills(skills: readonly OfferSkill[]): CreateOfferInput['skills'] {
   if (skills.length === 0 || skills.length > SKILLS_MAX) {
     invalid(`Une offre demande de 1 à ${SKILLS_MAX} compétences.`);
@@ -161,9 +166,14 @@ function parseSkills(skills: readonly OfferSkill[]): CreateOfferInput['skills'] 
     const id = (skill ?? undefined)?.id.trim() ?? '';
     const label = (skill ?? undefined)?.label.trim() ?? '';
 
-    if (id === '') invalid('Chaque compétence doit avoir un identifiant.');
-    if (length(label) > SKILL_LABEL_MAX) {
-      invalid(`Le libellé d'une compétence fait au plus ${SKILL_LABEL_MAX} caractères.`);
+    if (length(id) < 1 || length(id) > SKILL_ID_MAX) {
+      invalid(`L'identifiant d'une compétence doit faire de 1 à ${SKILL_ID_MAX} caractères.`);
+    }
+    if (length(label) < 1 || length(label) > SKILL_LABEL_MAX) {
+      invalid(`Le libellé d'une compétence doit faire de 1 à ${SKILL_LABEL_MAX} caractères.`);
+    }
+    if (CONTROL_CHARACTER.test(id) || CONTROL_CHARACTER.test(label)) {
+      invalid('Une compétence contient un caractère interdit.');
     }
     if (ids.has(id)) invalid(`La compétence « ${id} » est demandée deux fois.`);
     ids.add(id);

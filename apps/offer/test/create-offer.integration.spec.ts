@@ -84,6 +84,15 @@ describe.skipIf(skipWithoutMongo)('CreateOffer, de bout en bout (gRPC + Mongo)',
     });
   });
 
+  it('refuse une compétence au libellé vide avec INVALID_ARGUMENT, et non une erreur interne', async () => {
+    const skills = [{ mandatory: true, skill: { id: 'typescript', label: '' } }];
+
+    await expect(createOffer({ ...request, skills })).rejects.toMatchObject({
+      code: status.INVALID_ARGUMENT,
+      details: expect.stringMatching(/libellé/) as unknown,
+    });
+  });
+
   it('n’enregistre rien quand la requête est refusée', async () => {
     const connection = await offer.database();
     const before = await connection.collection('offers').countDocuments();

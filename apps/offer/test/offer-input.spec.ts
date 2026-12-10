@@ -67,6 +67,14 @@ describe('parseCreateOfferRequest', () => {
     expect(parseCreateOfferRequest(valid).location).not.toHaveProperty('inseeCode');
   });
 
+  it('accepte un id et un libellé de compétence de 100 caractères', () => {
+    const skill = { id: 'é'.repeat(100), label: 'é'.repeat(100) };
+
+    expect(
+      parseCreateOfferRequest({ ...valid, skills: [{ mandatory: true, skill }] }).skills,
+    ).toEqual([{ ...skill, mandatory: true }]);
+  });
+
   it('garde des coordonnées valides', () => {
     const location = {
       city: 'Lyon',
@@ -125,9 +133,29 @@ describe('parseCreateOfferRequest', () => {
     ],
     ['compétence absente', { skills: [{ mandatory: true, skill: undefined }] }, /identifiant/],
     [
-      'libellé de 101 caractères',
-      { skills: [{ mandatory: true, skill: { id: 'x', label: 'a'.repeat(101) } }] },
+      'id de compétence de 101 caractères',
+      { skills: [{ mandatory: true, skill: { id: 'é'.repeat(101), label: 'X' } }] },
+      /identifiant/,
+    ],
+    [
+      'libellé vide',
+      { skills: [{ mandatory: true, skill: { id: 'typescript', label: ' ' } }] },
       /libellé/,
+    ],
+    [
+      'libellé de 101 caractères',
+      { skills: [{ mandatory: true, skill: { id: 'x', label: 'é'.repeat(101) } }] },
+      /libellé/,
+    ],
+    [
+      'id de compétence avec un retour à la ligne',
+      { skills: [{ mandatory: true, skill: { id: 'a\nb', label: 'X' } }] },
+      /caractère interdit/,
+    ],
+    [
+      'libellé avec un caractère nul',
+      { skills: [{ mandatory: true, skill: { id: 'x', label: 'X\u0000' } }] },
+      /caractère interdit/,
     ],
     [
       'compétence en double',
