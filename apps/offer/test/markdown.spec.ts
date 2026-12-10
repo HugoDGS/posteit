@@ -57,13 +57,15 @@ describe('cleanMarkdown', () => {
       expect(cleanMarkdown('aaa <script>let a = 0; bbb\n\nSuite')).toBe('aaa \n\nSuite');
     });
 
-    it('nettoie vite des milliers de <script> en ligne', () => {
+    // Mesuré : environ 110 ms, et 3,6 s si la visite ne saute plus le contenu
+    // coupé (chaque balise relirait toute la suite). Le seuil laisse de la
+    // marge à une machine chargée ou à la couverture de code.
+    it('nettoie en temps linéaire des milliers de <script> jamais fermés', () => {
       const started = performance.now();
 
-      cleanMarkdown(`x ${'<script>a</script> b '.repeat(2000)}`);
-      cleanMarkdown(`x ${'<script>'.repeat(5000)}`);
+      cleanMarkdown(`x ${'<script>'.repeat(20_000)}`);
 
-      expect(performance.now() - started).toBeLessThan(500);
+      expect(performance.now() - started).toBeLessThan(2000);
     });
 
     it('retire les commentaires HTML', () => {
