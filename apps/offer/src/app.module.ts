@@ -3,6 +3,7 @@ import { MongooseModule } from '@nestjs/mongoose';
 
 import type { OfferConfig } from './config.js';
 
+import { OfferController } from './offer.controller.js';
 import { OfferRecord, OfferSchema } from './offers/offer.schema.js';
 import { OffersService } from './offers/offers.service.js';
 
@@ -15,6 +16,7 @@ const CONNECTION = { retryAttempts: 5, retryDelay: 1000, serverSelectionTimeoutM
 export class AppModule {
   static register(config: Pick<OfferConfig, 'databaseUrl'>): DynamicModule {
     return {
+      controllers: [OfferController],
       imports: [
         MongooseModule.forRoot(config.databaseUrl, CONNECTION),
         MongooseModule.forFeature([{ name: OfferRecord.name, schema: OfferSchema }]),
