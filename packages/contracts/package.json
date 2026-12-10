@@ -17,6 +17,10 @@
       "types": "./dist/identity.d.ts",
       "default": "./dist/identity.js"
     },
+    "./offer": {
+      "types": "./dist/offer.d.ts",
+      "default": "./dist/offer.js"
+    },
     "./profile": {
       "types": "./dist/profile.d.ts",
       "default": "./dist/profile.js"
