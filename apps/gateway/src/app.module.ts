@@ -11,6 +11,7 @@ import { DEFAULT_AUTH_LIMITS, DEFAULT_OFFER_GRPC_URL, type GatewayConfig } from 
 import { HealthController } from './health/health.controller.js';
 import { IdentityClientModule } from './identity/identity.client.js';
 import { OfferClientModule } from './offer/offer.client.js';
+import { OffersController } from './offer/offers.controller.js';
 
 @Module({})
 export class AppModule {
@@ -20,7 +21,7 @@ export class AppModule {
     verificationKey: VerificationKey,
   ): DynamicModule {
     return {
-      controllers: [AuthController, HealthController, MeController],
+      controllers: [AuthController, HealthController, MeController, OffersController],
       imports: [
         IdentityClientModule.register(config.identityGrpcUrl),
         OfferClientModule.register(config.offerGrpcUrl ?? DEFAULT_OFFER_GRPC_URL),
