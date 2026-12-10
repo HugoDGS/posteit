@@ -11,6 +11,12 @@ import type { GatewayConfig } from './config.js';
  * même application que celle qui tourne.
  */
 export function setupApp(app: INestApplication, config: GatewayConfig): void {
+  // L'adresse du client (req.ip) sert de clé à la limitation du débit : voir
+  // trustProxy dans config.ts.
+  (app.getHttpAdapter().getInstance() as { set(setting: string, value: unknown): void }).set(
+    'trust proxy',
+    config.trustProxy,
+  );
   // Sans TLS pour l'instant : upgrade-insecure-requests ferait demander les
   // scripts de Swagger en HTTPS dès qu'on passe par une autre adresse que
   // 127.0.0.1 (IP du réseau local, nom d'hôte), et la page resterait vide.
