@@ -19,6 +19,7 @@ describe('routes', () => {
     ['/', 'Poste-it'],
     ['/offres', 'Offres'],
     ['/connexion', 'Connexion'],
+    ['/recrutement/offres/nouvelle', 'Nouvelle offre'],
   ])('%s affiche la page « %s »', (path, title) => {
     renderAt(path);
 
