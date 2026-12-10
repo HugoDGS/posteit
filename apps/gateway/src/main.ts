@@ -6,7 +6,7 @@ import { NestFactory } from '@nestjs/core';
 
 import { AppModule } from './app.module.js';
 import { loadVerificationKey } from './auth/verification-key.js';
-import { ConfigError, loadConfig } from './config.js';
+import { ConfigError, describeThrottling, loadConfig } from './config.js';
 import { setupApp } from './setup.js';
 
 async function bootstrap(): Promise<void> {
@@ -18,6 +18,7 @@ async function bootstrap(): Promise<void> {
   setupApp(app, config);
   app.enableShutdownHooks();
   await app.listen(config.port, config.host);
+  new Logger('Gateway').log(describeThrottling(config));
   new Logger('Gateway').log(`Écoute sur http://${config.host}:${config.port}, Swagger sur /docs.`);
 }
 

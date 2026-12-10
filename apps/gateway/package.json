@@ -18,6 +18,7 @@
     "@nestjs/microservices": "catalog:",
     "@nestjs/platform-express": "catalog:",
     "@nestjs/swagger": "catalog:",
+    "@nestjs/throttler": "catalog:",
     "@posteit/contracts": "workspace:*",
     "@posteit/utils": "workspace:*",
     "class-transformer": "catalog:",

@@ -1,24 +1,28 @@
 import { type DynamicModule, Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
+import { ThrottlerModule } from '@nestjs/throttler';
 
-import type { GatewayConfig } from './config.js';
-
+import { authThrottlerOptions } from './auth/auth-throttle.js';
 import { AuthController } from './auth/auth.controller.js';
 import { JwtAuthGuard } from './auth/jwt-auth.guard.js';
 import { MeController } from './auth/me.controller.js';
 import { VERIFICATION_KEY, type VerificationKey } from './auth/verification-key.js';
+import { DEFAULT_AUTH_LIMITS, type GatewayConfig } from './config.js';
 import { HealthController } from './health/health.controller.js';
 import { IdentityClientModule } from './identity/identity.client.js';
 
 @Module({})
 export class AppModule {
   static register(
-    config: Pick<GatewayConfig, 'identityGrpcUrl'>,
+    config: Partial<Pick<GatewayConfig, 'authLimits'>> & Pick<GatewayConfig, 'identityGrpcUrl'>,
     verificationKey: VerificationKey,
   ): DynamicModule {
     return {
       controllers: [AuthController, HealthController, MeController],
-      imports: [IdentityClientModule.register(config.identityGrpcUrl)],
+      imports: [
+        IdentityClientModule.register(config.identityGrpcUrl),
+        ThrottlerModule.forRoot(authThrottlerOptions(config.authLimits ?? DEFAULT_AUTH_LIMITS)),
+      ],
       module: AppModule,
       // Toute route exige un jeton, sauf celles marquées @Public().
       providers: [

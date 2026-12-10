@@ -41,7 +41,16 @@ describe('routes d’authentification (faux identity en gRPC)', () => {
     const keys = await createTestKeys();
     const identityGrpcUrl = await identity.start();
     const moduleReference = await Test.createTestingModule({
-      imports: [AppModule.register({ identityGrpcUrl }, keys.verificationKey)],
+      // Seuils larges : la limitation du débit a ses propres tests (throttle.spec.ts).
+      imports: [
+        AppModule.register(
+          {
+            authLimits: { loginPerAccount: 1000, loginPerIp: 1000, registerPerIp: 1000 },
+            identityGrpcUrl,
+          },
+          keys.verificationKey,
+        ),
+      ],
     }).compile();
 
     Logger.overrideLogger(false);
