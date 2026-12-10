@@ -71,6 +71,10 @@ export interface LoginResponse {
   /**
    * JWT court signé par identity (EdDSA, kid dans l'en-tête), vérifié par la
    * gateway avec la clé publique reçue par variable d'environnement.
+   * Émetteur (iss) posteit-identity et audience (aud) posteit-gateway, partagés
+   * par TOKEN_ISSUER et TOKEN_AUDIENCE de @posteit/contracts/identity : la
+   * gateway refuse tout autre émetteur ou audience. Claims : sub (id du
+   * compte), role (nom du rôle, ROLE_CANDIDATE…), iat et exp.
    */
   accessToken: string;
   /** Durée de validité en secondes. */
