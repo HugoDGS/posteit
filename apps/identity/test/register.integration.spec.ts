@@ -9,6 +9,7 @@ import { type Identity, skipWithoutMongo, startIdentity } from './harness.js';
 const ada: RegisterRequest = {
   companyName: '',
   email: ' Ada@Example.org ',
+  invitationToken: '',
   name: 'Ada Lovelace',
   password: 'correct horse battery',
   role: Role.ROLE_CANDIDATE,

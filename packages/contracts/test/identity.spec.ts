@@ -5,9 +5,11 @@ import { describe, expect, it } from 'vitest';
 
 import { PROTO_ROOT } from '../src/grpc.js';
 import {
+  type CreateInvitationResponse,
   type GetUsersResponse,
   IDENTITY_SERVICE_NAME,
   identityGrpcOptions,
+  type ListRecruitersResponse,
   type LoginResponse,
   POSTEIT_IDENTITY_V1_PACKAGE_NAME,
   protobufFileName,
@@ -19,7 +21,10 @@ import { toDate, toTimestamp } from '../src/timestamp.js';
  * Sérialise puis désérialise la réponse d'une RPC comme le font un serveur et
  * un client NestJS : proto-loader avec les options du package.
  */
-function roundTrip<T extends object>(rpc: 'GetUsers' | 'Login', response: T): T {
+function roundTrip<T extends object>(
+  rpc: 'CreateInvitation' | 'GetUsers' | 'ListRecruiters' | 'Login' | 'RemoveRecruiter',
+  response: T,
+): T {
   const { loader, protoPath } = identityGrpcOptions();
   const definition = loadSync(protoPath, loader);
   const service = definition['posteit.identity.v1.IdentityService'];
@@ -61,6 +66,38 @@ describe('contrat identity', () => {
 });
 
 describe('aller-retour avec les options du loader', () => {
+  it('CreateInvitation : rend le jeton et la date d’expiration', () => {
+    const expiresAt = new Date('2026-12-17T09:00:00.000Z');
+    const received = roundTrip<CreateInvitationResponse>('CreateInvitation', {
+      expiresAt: toTimestamp(expiresAt),
+      token: 'a'.repeat(43),
+    });
+
+    expect(received.token).toBe('a'.repeat(43));
+    expect(toDate(received.expiresAt)).toStrictEqual(expiresAt);
+  });
+
+  it('ListRecruiters : rend les recruteurs avec leur email', () => {
+    const recruiter = {
+      companyAdmin: false,
+      companyId: '6751f0c2a1b2c3d4e5f60721',
+      createdAt: toTimestamp(createdAt),
+      email: 'recruiter@example.test',
+      emailVerified: false,
+      id: '6751f0c2a1b2c3d4e5f60722',
+      name: 'Recruiter',
+      role: Role.ROLE_RECRUITER,
+    };
+
+    expect(
+      roundTrip<ListRecruitersResponse>('ListRecruiters', { recruiters: [recruiter] }),
+    ).toStrictEqual({ recruiters: [recruiter] });
+  });
+
+  it('RemoveRecruiter : rend une réponse vide', () => {
+    expect(roundTrip('RemoveRecruiter', {})).toStrictEqual({});
+  });
+
   it('Login : rend la réponse complète à l’identique, date comprise', () => {
     const response: LoginResponse = {
       accessToken: 'eyJ.jeton.signé',

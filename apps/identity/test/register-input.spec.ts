@@ -8,6 +8,7 @@ import { normalizeEmail, parseRegisterRequest } from '../src/users/register-inpu
 const valid: RegisterRequest = {
   companyName: '',
   email: '  Ada.Lovelace@Example.ORG ',
+  invitationToken: '',
   name: '  Ada Lovelace ',
   password: 'correct horse battery',
   role: Role.ROLE_CANDIDATE,

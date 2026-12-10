@@ -63,8 +63,16 @@ export class AuthController {
   @RegisterThrottle()
   async register(@Body() body: RegisterDto): Promise<UserDto> {
     const { companyName = '', email, name, password, role } = body;
+    // Les invitations arrivent dans une PR suivante (#74) : jeton vide pour l'instant.
     const { user } = await call(
-      this.identity.register({ companyName, email, name, password, role: toRole(role) }),
+      this.identity.register({
+        companyName,
+        email,
+        invitationToken: '',
+        name,
+        password,
+        role: toRole(role),
+      }),
     );
 
     return toUserDto(user);
