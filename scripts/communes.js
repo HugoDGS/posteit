@@ -30,13 +30,20 @@ const DECIMALS = 5;
  *   geometry: { coordinates: [number, number] },
  *   properties: Record<string, string>,
  * }} Feature
- * @typedef {{ features: Feature[], numberMatched: number }} Page
+ * @typedef {{ features: Feature[], numberMatched?: number | 'unknown' }} Page
  * @typedef {{ code: string, latitude: string, longitude: string, name: string }} Row
  */
 
-/** @param {{ code: string }} a @param {{ code: string }} b */
+/**
+ * Ordre des points de code. 0 pour deux codes égaux : un comparateur
+ * cohérent garde les doublons côte à côte, ce que le contrôle de main suppose.
+ * @param {{ code: string }} a @param {{ code: string }} b
+ */
 function byCode(a, b) {
-  return a.code < b.code ? -1 : 1;
+  if (a.code < b.code) return -1;
+  if (a.code > b.code) return 1;
+
+  return 0;
 }
 
 /**
@@ -70,7 +77,15 @@ async function fetchLayer(layer, properties, sortBy) {
     if (!response.ok) throw new Error(`WFS : HTTP ${response.status} pour ${url.href}`);
     const page = /** @type {Page} */ (await response.json());
 
-    total = page.numberMatched;
+    // En WFS 2.0, numberMatched peut valoir « unknown » ou manquer. Sans
+    // total, la boucle s'arrêterait après la première page, sans erreur.
+    if (!Number.isSafeInteger(page.numberMatched) || Number(page.numberMatched) < 0) {
+      throw new Error(
+        `${layer} : numberMatched inattendu (« ${String(page.numberMatched)} ») : ` +
+          'impossible de savoir combien de pages lire',
+      );
+    }
+    total = Number(page.numberMatched);
     if (page.features.length === 0) {
       throw new Error(`${layer} : page vide après ${features.length} objets sur ${total}`);
     }
