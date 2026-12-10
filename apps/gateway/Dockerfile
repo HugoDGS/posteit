@@ -21,6 +21,9 @@ RUN pnpm --filter "@posteit/gateway..." build \
  && pnpm --filter @posteit/gateway deploy --prod --legacy --ignore-scripts /out
 
 FROM docker.io/library/node:26.14.0-alpine3.25
+# npm ne sert qu'à construire : il est retiré de l'image d'exécution, avec
+# les failles de ses dépendances (tar, vues par Trivy).
+RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
 ENV NODE_ENV=production
 WORKDIR /app
 COPY --from=build --chown=node:node /out/package.json ./
