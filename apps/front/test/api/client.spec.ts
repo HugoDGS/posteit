@@ -57,6 +57,22 @@ describe('createApiClient', () => {
       expect(headers.get('Content-Type')).toBe('application/json');
     });
 
+    it("envoie le jeton d'accès en Authorization", async () => {
+      const { client, fetchMock } = clientReturning(jsonResponse({}));
+
+      await client.request('/me', { token: 'a.b.c' });
+
+      expect(lastRequest(fetchMock).headers.get('Authorization')).toBe('Bearer a.b.c');
+    });
+
+    it("n'envoie pas d'Authorization sans jeton", async () => {
+      const { client, fetchMock } = clientReturning(jsonResponse({}));
+
+      await client.request('/offers');
+
+      expect(lastRequest(fetchMock).headers.has('Authorization')).toBe(false);
+    });
+
     it('renvoie undefined pour une réponse vide (204)', async () => {
       const { client } = clientReturning(new Response(undefined, { status: 204 }));
 

@@ -46,6 +46,8 @@ export interface RequestOptions {
   readonly body?: unknown;
   readonly method?: 'DELETE' | 'GET' | 'PATCH' | 'POST' | 'PUT';
   readonly signal?: AbortSignal;
+  /** Jeton d'accès reçu à la connexion, envoyé en « Authorization: Bearer … ». */
+  readonly token?: string;
 }
 
 const NETWORK_ERROR_MESSAGE = 'Le serveur est injoignable. Vérifiez votre connexion et réessayez.';
@@ -60,10 +62,11 @@ export function createApiClient(options: ApiClientOptions = {}): ApiClient {
   return {
     // T est le type que l'appelant attend : la réponse n'est pas vérifiée (voir ApiClient).
     // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters
-    async request<T>(path: string, { body, method = 'GET', signal }: RequestOptions = {}) {
+    async request<T>(path: string, { body, method = 'GET', signal, token }: RequestOptions = {}) {
       const headers = new Headers({ Accept: 'application/json' });
 
       if (body !== undefined) headers.set('Content-Type', 'application/json');
+      if (token !== undefined) headers.set('Authorization', `Bearer ${token}`);
 
       let response: Response;
 
