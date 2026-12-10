@@ -1,7 +1,7 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { toDate } from '@posteit/contracts';
 import { Role, type User } from '@posteit/contracts/identity';
-import { IsEmail, IsIn, IsString, Length, MaxLength } from 'class-validator';
+import { IsEmail, IsIn, IsString, Length, MaxLength, ValidateIf } from 'class-validator';
 
 /** Rôles qu'une inscription peut choisir : admin est réservé au seed. */
 const SELF_SERVICE_ROLES = ['candidate', 'recruiter'] as const;
@@ -62,6 +62,21 @@ export class LoginResponseDto {
 
 // Mêmes limites que identity.proto : la gateway refuse tôt, identity revérifie.
 export class RegisterDto {
+  @ApiPropertyOptional({
+    description:
+      "Obligatoire pour un recruteur : l'entreprise qu'il crée, et dont il devient l'admin. " +
+      'Interdit pour un candidat.',
+    example: 'Analytical Engines',
+    maxLength: 100,
+    minLength: 1,
+  })
+  @IsString({ message: 'Le nom de l’entreprise est obligatoire pour un recruteur.' })
+  @Length(1, 100, { message: 'Le nom de l’entreprise doit faire de 1 à 100 caractères.' })
+  // Vérifié s'il est requis (recruteur) ou s'il est donné. Le refus d'une
+  // entreprise pour un candidat vient d'identity, avec son message.
+  @ValidateIf((dto: RegisterDto) => dto.role === 'recruiter' || dto.companyName !== undefined)
+  companyName?: string;
+
   @ApiProperty({ example: 'ada@example.org', maxLength: 254 })
   @IsEmail({}, { message: 'Email invalide.' })
   email!: string;

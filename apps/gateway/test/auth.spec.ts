@@ -91,6 +91,25 @@ describe('routes d’authentification (faux identity en gRPC)', () => {
       ]);
     });
 
+    it('transmet l’entreprise d’un recruteur à identity', async () => {
+      identity.handlers['Register'] = () => ({ user: { ...ada, role: Role.ROLE_RECRUITER } });
+      await request(server)
+        .post('/auth/register')
+        .send({ ...registration, companyName: 'Analytical Engines', role: 'recruiter' })
+        .expect(201);
+
+      expect(identity.calls).toEqual([
+        {
+          method: 'Register',
+          request: {
+            ...registration,
+            companyName: 'Analytical Engines',
+            role: Role.ROLE_RECRUITER,
+          },
+        },
+      ]);
+    });
+
     it.each([
       ['un email invalide', { email: 'ada' }],
       [
@@ -98,6 +117,13 @@ describe('routes d’authentification (faux identity en gRPC)', () => {
         { email: `${'a'.repeat(64)}@${['b', 'c', 'd'].map((l) => l.repeat(63)).join('.')}.org` },
       ],
       ['un mot de passe trop court', { password: 'court' }],
+      ['un recruteur sans entreprise', { role: 'recruiter' }],
+      ['un recruteur avec une entreprise vide', { companyName: '', role: 'recruiter' }],
+      [
+        'une entreprise de plus de 100 caractères',
+        { companyName: 'a'.repeat(101), role: 'recruiter' },
+      ],
+      ['une entreprise qui n’est pas une chaîne', { companyName: 42, role: 'recruiter' }],
       ['le rôle admin', { role: 'admin' }],
       ['un champ inconnu', { isAdmin: true }],
       ['un opérateur Mongo à la place de l’email', { email: { $ne: '' } }],
