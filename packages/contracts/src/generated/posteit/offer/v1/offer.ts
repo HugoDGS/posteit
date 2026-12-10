@@ -78,9 +78,11 @@ export interface Offer {
     | Timestamp
     | undefined;
   /**
-   * Fixée à la publication, 60 jours après. Un job planifié BullMQ (queue
-   * maintenance) fait passer l'offre en EXPIRED une fois cette date passée.
-   * Absente tant que l'offre n'a pas été publiée.
+   * Fixée à la publication, 60 jours après. Absente tant que l'offre n'a pas
+   * été publiée. Dès cette date passée, l'offre est échue : ListPublishedOffers
+   * et GetOffer ne la rendent plus hors de son entreprise, même si son statut
+   * est encore PUBLISHED. Un job planifié BullMQ (queue maintenance) range
+   * ensuite son statut en EXPIRED : la règle ne dépend pas de sa fréquence.
    */
   expiresAt: Timestamp | undefined;
 }
@@ -100,6 +102,13 @@ export interface CreateOfferRequest {
   userId: string;
   title: string;
   description: string;
+  /**
+   * Commune de l'offre, choisie dans la table locale des communes, comme pour
+   * un profil : le matching compare les codes INSEE des deux côtés.
+   * insee_code est vide tant que la table n'est pas livrée (#92). Ensuite,
+   * CreateOffer l'exige, vérifie qu'il existe dans la table, et écrit
+   * lui-même city et coordinates depuis la table : ceux reçus sont ignorés.
+   */
   location: Location | undefined;
   contractType: ContractType;
   workMode: WorkMode;
@@ -180,21 +189,22 @@ export interface OfferServiceClient {
   createOffer(request: CreateOfferRequest): Observable<CreateOfferResponse>;
 
   /**
-   * Une offre publiée est lisible par tous. Une offre dans un autre statut
-   * n'est lisible que par un recruteur de son entreprise : pour tout autre
-   * appelant, elle n'existe pas.
+   * Une offre publiée et non échue (voir Offer.expires_at) est lisible par
+   * tous. Une offre dans un autre statut, ou échue, n'est lisible que par un
+   * recruteur de son entreprise : pour tout autre appelant, elle n'existe pas.
    * Erreurs : INVALID_ARGUMENT (offer_id ou company_id qui n'est pas un
-   * ObjectId), NOT_FOUND (offre inconnue, ou non publiée et appelant hors de
-   * son entreprise : un concurrent n'apprend pas qu'un brouillon existe à
-   * cet id).
+   * ObjectId), NOT_FOUND (offre inconnue, ou non publiée ou échue et
+   * appelant hors de son entreprise : un concurrent n'apprend pas qu'un
+   * brouillon existe à cet id).
    */
 
   getOffer(request: GetOfferRequest): Observable<GetOfferResponse>;
 
   /**
-   * Offres publiées, de la plus récemment publiée à la plus ancienne : la
-   * liste des candidats, et le parcours des offres par le matching. Ne rend
-   * jamais une offre dans un autre statut.
+   * Offres publiées et non échues, de la plus récemment publiée à la plus
+   * ancienne : la liste des candidats, et le parcours des offres par le
+   * matching. Ne rend jamais une offre dans un autre statut, ni une offre
+   * dont expires_at est passée.
    * Erreur : INVALID_ARGUMENT (page_size négatif, page_token invalide ou
    * expiré).
    */
@@ -236,21 +246,22 @@ export interface OfferServiceController {
   ): Promise<CreateOfferResponse> | Observable<CreateOfferResponse> | CreateOfferResponse;
 
   /**
-   * Une offre publiée est lisible par tous. Une offre dans un autre statut
-   * n'est lisible que par un recruteur de son entreprise : pour tout autre
-   * appelant, elle n'existe pas.
+   * Une offre publiée et non échue (voir Offer.expires_at) est lisible par
+   * tous. Une offre dans un autre statut, ou échue, n'est lisible que par un
+   * recruteur de son entreprise : pour tout autre appelant, elle n'existe pas.
    * Erreurs : INVALID_ARGUMENT (offer_id ou company_id qui n'est pas un
-   * ObjectId), NOT_FOUND (offre inconnue, ou non publiée et appelant hors de
-   * son entreprise : un concurrent n'apprend pas qu'un brouillon existe à
-   * cet id).
+   * ObjectId), NOT_FOUND (offre inconnue, ou non publiée ou échue et
+   * appelant hors de son entreprise : un concurrent n'apprend pas qu'un
+   * brouillon existe à cet id).
    */
 
   getOffer(request: GetOfferRequest): Promise<GetOfferResponse> | Observable<GetOfferResponse> | GetOfferResponse;
 
   /**
-   * Offres publiées, de la plus récemment publiée à la plus ancienne : la
-   * liste des candidats, et le parcours des offres par le matching. Ne rend
-   * jamais une offre dans un autre statut.
+   * Offres publiées et non échues, de la plus récemment publiée à la plus
+   * ancienne : la liste des candidats, et le parcours des offres par le
+   * matching. Ne rend jamais une offre dans un autre statut, ni une offre
+   * dont expires_at est passée.
    * Erreur : INVALID_ARGUMENT (page_size négatif, page_token invalide ou
    * expiré).
    */

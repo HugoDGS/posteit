@@ -1,5 +1,5 @@
 // Offres d'emploi et de stage : rédaction, publication, consultation.
-// Périmètre v1 (sprint S2) : créer un brouillon, lire une offre, lister les
+// Périmètre v1 (sprint S3) : créer un brouillon, lire une offre, lister les
 // offres page par page, changer le statut d'une offre.
 //
 // Évolutions prévues, sans casser le contrat (ajouts uniquement) :
@@ -27,18 +27,19 @@ service OfferService {
   // Erreur : INVALID_ARGUMENT, voir les limites sur CreateOfferRequest.
   rpc CreateOffer(CreateOfferRequest) returns (CreateOfferResponse);
 
-  // Une offre publiée est lisible par tous. Une offre dans un autre statut
-  // n'est lisible que par un recruteur de son entreprise : pour tout autre
-  // appelant, elle n'existe pas.
+  // Une offre publiée et non échue (voir Offer.expires_at) est lisible par
+  // tous. Une offre dans un autre statut, ou échue, n'est lisible que par un
+  // recruteur de son entreprise : pour tout autre appelant, elle n'existe pas.
   // Erreurs : INVALID_ARGUMENT (offer_id ou company_id qui n'est pas un
-  // ObjectId), NOT_FOUND (offre inconnue, ou non publiée et appelant hors de
-  // son entreprise : un concurrent n'apprend pas qu'un brouillon existe à
-  // cet id).
+  // ObjectId), NOT_FOUND (offre inconnue, ou non publiée ou échue et
+  // appelant hors de son entreprise : un concurrent n'apprend pas qu'un
+  // brouillon existe à cet id).
   rpc GetOffer(GetOfferRequest) returns (GetOfferResponse);
 
-  // Offres publiées, de la plus récemment publiée à la plus ancienne : la
-  // liste des candidats, et le parcours des offres par le matching. Ne rend
-  // jamais une offre dans un autre statut.
+  // Offres publiées et non échues, de la plus récemment publiée à la plus
+  // ancienne : la liste des candidats, et le parcours des offres par le
+  // matching. Ne rend jamais une offre dans un autre statut, ni une offre
+  // dont expires_at est passée.
   // Erreur : INVALID_ARGUMENT (page_size négatif, page_token invalide ou
   // expiré).
   rpc ListPublishedOffers(ListPublishedOffersRequest) returns (ListPublishedOffersResponse);
@@ -107,9 +108,11 @@ message Offer {
   google.protobuf.Timestamp updated_at = 13;
   // Absente tant que l'offre n'a pas été publiée.
   google.protobuf.Timestamp published_at = 14;
-  // Fixée à la publication, 60 jours après. Un job planifié BullMQ (queue
-  // maintenance) fait passer l'offre en EXPIRED une fois cette date passée.
-  // Absente tant que l'offre n'a pas été publiée.
+  // Fixée à la publication, 60 jours après. Absente tant que l'offre n'a pas
+  // été publiée. Dès cette date passée, l'offre est échue : ListPublishedOffers
+  // et GetOffer ne la rendent plus hors de son entreprise, même si son statut
+  // est encore PUBLISHED. Un job planifié BullMQ (queue maintenance) range
+  // ensuite son statut en EXPIRED : la règle ne dépend pas de sa fréquence.
   google.protobuf.Timestamp expires_at = 15;
 }
 
@@ -126,6 +129,11 @@ message CreateOfferRequest {
   string user_id = 2;
   string title = 3;
   string description = 4;
+  // Commune de l'offre, choisie dans la table locale des communes, comme pour
+  // un profil : le matching compare les codes INSEE des deux côtés.
+  // insee_code est vide tant que la table n'est pas livrée (#92). Ensuite,
+  // CreateOffer l'exige, vérifie qu'il existe dans la table, et écrit
+  // lui-même city et coordinates depuis la table : ceux reçus sont ignorés.
   posteit.common.v1.Location location = 5;
   posteit.common.v1.ContractType contract_type = 6;
   posteit.common.v1.WorkMode work_mode = 7;
