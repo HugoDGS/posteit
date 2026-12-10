@@ -1,4 +1,4 @@
-import { Injectable, type OnModuleInit } from '@nestjs/common';
+import { Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { toTimestamp } from '@posteit/contracts';
 import { type User, type UserSummary } from '@posteit/contracts/identity';
@@ -21,6 +21,7 @@ export const INVALID_CREDENTIALS = 'Email ou mot de passe incorrect.';
 export class UsersService implements OnModuleInit {
   /** Hash d'un mot de passe aléatoire, vérifié quand l'email est inconnu. */
   private decoyHash = '';
+  private readonly logger = new Logger(UsersService.name);
 
   constructor(
     @InjectModel(UserRecord.name) private readonly users: Model<UserRecord>,
@@ -109,12 +110,27 @@ export class UsersService implements OnModuleInit {
       try {
         await this.companies.create({ _id: companyId, name: input.companyName });
       } catch (error: unknown) {
-        await this.users.deleteOne({ _id: created._id });
+        await this.removeAccountWithoutCompany(created._id);
         throw error;
       }
     }
 
     return toUser(created);
+  }
+
+  /**
+   * Si la suppression échoue à son tour (Mongo tombé entre les deux écritures),
+   * l'erreur d'origine reste celle que voit l'appelant, et le compte resté sans
+   * entreprise est journalisé avec son id, pour être retiré à la main.
+   */
+  private async removeAccountWithoutCompany(id: Types.ObjectId): Promise<void> {
+    try {
+      await this.users.deleteOne({ _id: id });
+    } catch (error: unknown) {
+      this.logger.error(
+        `Recruteur ${id.toHexString()} resté sans entreprise : suppression impossible (${String(error)}).`,
+      );
+    }
   }
 }
 
