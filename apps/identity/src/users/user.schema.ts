@@ -1,5 +1,6 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { Role } from '@posteit/contracts/identity';
+import { Schema as MongooseSchema, type Types } from 'mongoose';
 
 /** Un compte, dans la collection users de la base identity. */
 @Schema({
@@ -8,6 +9,14 @@ import { Role } from '@posteit/contracts/identity';
   versionKey: false,
 })
 export class UserRecord {
+  /** Admin de son entreprise : celui qui l'a créée. */
+  @Prop({ default: false, type: Boolean })
+  companyAdmin!: boolean;
+
+  /** Entreprise d'un recruteur, toujours présente pour lui ; absente sinon. */
+  @Prop({ type: MongooseSchema.Types.ObjectId })
+  companyId?: Types.ObjectId;
+
   createdAt!: Date;
 
   // Index unique : sert la recherche par email de Login, et garantit qu'un

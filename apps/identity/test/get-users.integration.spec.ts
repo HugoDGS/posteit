@@ -18,6 +18,7 @@ describe.skipIf(skipWithoutMongo)('GetUser et GetUsers, de bout en bout (gRPC + 
 
   const register = async (email: string, name: string, role: Role): Promise<string> => {
     const { user } = await identity.call<RegisterResponse>('Register', {
+      companyName: role === Role.ROLE_RECRUITER ? 'Compilers Inc.' : '',
       email,
       name,
       password: 'correct horse battery',
