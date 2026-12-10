@@ -64,7 +64,8 @@ export class AuthController {
   async register(@Body() body: RegisterDto): Promise<UserDto> {
     const { email, name, password, role } = body;
     const { user } = await call(
-      this.identity.register({ email, name, password, role: toRole(role) }),
+      // companyName : le recruteur crée son entreprise avec #74.
+      this.identity.register({ companyName: '', email, name, password, role: toRole(role) }),
     );
 
     return toUserDto(user);

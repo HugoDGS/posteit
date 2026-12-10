@@ -29,7 +29,20 @@ export interface User {
   role: Role;
   /** Rempli par la vérification de l'email (queue notifications). */
   emailVerified: boolean;
-  createdAt: Timestamp | undefined;
+  createdAt:
+    | Timestamp
+    | undefined;
+  /**
+   * Entreprise d'un recruteur (ObjectId), toujours remplie pour lui ; vide
+   * pour un candidat ou un admin plateforme. La gateway la prend dans le jeton
+   * et la passe aux services (offer, application) pour vérifier l'appartenance.
+   */
+  companyId: string;
+  /**
+   * Le recruteur est l'admin de son entreprise : il invite et retire les
+   * autres recruteurs. Toujours false hors d'une entreprise.
+   */
+  companyAdmin: boolean;
 }
 
 /** Ce que les autres services voient d'un utilisateur. */
@@ -43,9 +56,11 @@ export interface UserSummary {
  * Limites, sinon INVALID_ARGUMENT : email valide, 254 caractères au plus
  * après normalisation ; name de 1 à 100 caractères après trim ; password de
  * 12 à 128 caractères, et le maximum évite de hacher des entrées énormes ;
- * role vaut ROLE_CANDIDATE ou ROLE_RECRUITER. 128 caractères peuvent
- * dépasser 72 octets : identity ne doit donc pas utiliser bcrypt, qui ignore
- * la suite sans erreur (scrypt de node:crypto, par exemple).
+ * role vaut ROLE_CANDIDATE ou ROLE_RECRUITER ; company_name de 1 à 100
+ * caractères après trim pour un recruteur, vide pour un candidat.
+ * 128 caractères de mot de passe peuvent dépasser 72 octets : identity ne
+ * doit donc pas utiliser bcrypt, qui ignore la suite sans erreur (scrypt de
+ * node:crypto, par exemple).
  */
 export interface RegisterRequest {
   email: string;
@@ -56,6 +71,11 @@ export interface RegisterRequest {
    */
   password: string;
   role: Role;
+  /**
+   * Nom de l'entreprise que crée le recruteur. Les noms ne sont pas uniques :
+   * deux entreprises peuvent s'appeler pareil, elles restent distinctes.
+   */
+  companyName: string;
 }
 
 export interface RegisterResponse {
@@ -102,6 +122,8 @@ export interface IdentityServiceClient {
    * ALREADY_EXISTS (email déjà utilisé).
    * ALREADY_EXISTS révèle qu'un compte existe : accepté, compensé par un rate
    * limit strict sur la route d'inscription de la gateway.
+   * Un recruteur crée son entreprise (company_name) et en devient l'admin, dans
+   * la même opération : aucun recruteur n'existe sans entreprise.
    */
 
   register(request: RegisterRequest): Observable<RegisterResponse>;
@@ -140,6 +162,8 @@ export interface IdentityServiceController {
    * ALREADY_EXISTS (email déjà utilisé).
    * ALREADY_EXISTS révèle qu'un compte existe : accepté, compensé par un rate
    * limit strict sur la route d'inscription de la gateway.
+   * Un recruteur crée son entreprise (company_name) et en devient l'admin, dans
+   * la même opération : aucun recruteur n'existe sans entreprise.
    */
 
   register(request: RegisterRequest): Promise<RegisterResponse> | Observable<RegisterResponse> | RegisterResponse;

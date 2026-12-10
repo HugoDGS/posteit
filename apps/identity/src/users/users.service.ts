@@ -94,6 +94,9 @@ export class UsersService implements OnModuleInit {
 
 export function toUser(record: HydratedDocument<UserRecord>): User {
   return {
+    // Les entreprises arrivent avec #74 : aucun compte n'en a encore.
+    companyAdmin: false,
+    companyId: '',
     createdAt: toTimestamp(record.createdAt),
     email: record.email,
     emailVerified: record.emailVerified,
