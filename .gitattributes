@@ -8,3 +8,6 @@ pnpm-lock.yaml linguist-generated=true
 
 # Généré par buf et ts-proto : replié dans les diffs de PR.
 packages/contracts/src/generated/** linguist-generated=true
+
+# Généré par scripts/communes.js (pnpm communes) : replié dans les diffs de PR.
+apps/profile/data/communes.csv linguist-generated=true
