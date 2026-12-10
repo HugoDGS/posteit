@@ -3,7 +3,6 @@ import type { RouteObject } from 'react-router';
 import { Layout } from './layout/Layout';
 import { HomePage } from './pages/HomePage';
 import { LoginPage } from './pages/LoginPage';
-import { NewOfferPage } from './pages/NewOfferPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { OffersPage } from './pages/OffersPage';
 
@@ -17,10 +16,20 @@ export const routes: RouteObject[] = [
       { element: <HomePage />, index: true },
       { element: <OffersPage />, path: 'offres' },
       { element: <LoginPage />, path: 'connexion' },
-      { element: <NewOfferPage />, path: 'recrutement/offres/nouvelle' },
+      {
+        // Chargée à l'ouverture : React Aria et react-markdown ne pèsent pas sur les autres pages.
+        lazy: async () => {
+          const { NewOfferPage } = await import('./pages/NewOfferPage');
+
+          return { Component: NewOfferPage };
+        },
+        path: 'recrutement/offres/nouvelle',
+      },
       { element: <NotFoundPage />, path: '*' },
     ],
     element: <Layout />,
+    // Affiché au premier chargement, le temps qu'une page chargée à l'ouverture arrive.
+    hydrateFallbackElement: <p role="status">Chargement…</p>,
     path: '/',
   },
 ];

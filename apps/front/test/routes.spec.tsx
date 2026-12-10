@@ -19,11 +19,18 @@ describe('routes', () => {
     ['/', 'Poste-it'],
     ['/offres', 'Offres'],
     ['/connexion', 'Connexion'],
-    ['/recrutement/offres/nouvelle', 'Nouvelle offre'],
   ])('%s affiche la page « %s »', (path, title) => {
     renderAt(path);
 
     expect(screen.getByRole('heading', { level: 1, name: title })).toBeInTheDocument();
+  });
+
+  it("charge la page de l'éditeur d'offre à son ouverture", async () => {
+    renderAt('/recrutement/offres/nouvelle');
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Nouvelle offre' }),
+    ).toBeInTheDocument();
   });
 
   it('affiche la page 404 pour une adresse inconnue', () => {
