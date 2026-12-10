@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { normalizeEmail, parseRegisterRequest } from '../src/users/register-input.js';
 
 const valid: RegisterRequest = {
+  companyName: '',
   email: '  Ada.Lovelace@Example.ORG ',
   name: '  Ada Lovelace ',
   password: 'correct horse battery',

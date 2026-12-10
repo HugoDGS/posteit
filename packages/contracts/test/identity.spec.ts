@@ -66,6 +66,8 @@ describe('aller-retour avec les options du loader', () => {
       accessToken: 'eyJ.jeton.signé',
       expiresIn: 900,
       user: {
+        companyAdmin: false,
+        companyId: '',
         createdAt: toTimestamp(createdAt),
         email: 'candidate@example.test',
         emailVerified: true,
@@ -81,7 +83,29 @@ describe('aller-retour avec les options du loader', () => {
     expect(toDate(received.user?.createdAt)).toStrictEqual(createdAt);
   });
 
-  it('Login : rend emailVerified à false, et un createdAt absent en null', () => {
+  it('Login : rend l’entreprise d’un recruteur admin', () => {
+    const received = roundTrip<LoginResponse>('Login', {
+      accessToken: 't',
+      expiresIn: 900,
+      user: {
+        companyAdmin: true,
+        companyId: '6751f0c2a1b2c3d4e5f60721',
+        createdAt: toTimestamp(createdAt),
+        email: 'recruiter@example.test',
+        emailVerified: false,
+        id: '6751f0c2a1b2c3d4e5f60720',
+        name: 'Recruiter',
+        role: Role.ROLE_RECRUITER,
+      },
+    });
+
+    expect(received.user).toMatchObject({
+      companyAdmin: true,
+      companyId: '6751f0c2a1b2c3d4e5f60721',
+    });
+  });
+
+  it('Login : rend emailVerified et companyAdmin à false, companyId vide, createdAt absent en null', () => {
     const received = roundTrip('Login', {
       accessToken: 't',
       expiresIn: 900,
@@ -89,6 +113,8 @@ describe('aller-retour avec les options du loader', () => {
     } as LoginResponse);
 
     expect(received.user?.emailVerified).toBe(false);
+    expect(received.user?.companyAdmin).toBe(false);
+    expect(received.user?.companyId).toBe('');
     expect(received.user?.createdAt).toBeNull();
     expect(toDate(received.user?.createdAt)).toBeUndefined();
   });

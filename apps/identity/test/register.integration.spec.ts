@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type Identity, skipWithoutMongo, startIdentity } from './harness.js';
 
 const ada: RegisterRequest = {
+  companyName: '',
   email: ' Ada@Example.org ',
   name: 'Ada Lovelace',
   password: 'correct horse battery',

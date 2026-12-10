@@ -84,7 +84,10 @@ describe('routes d’authentification (faux identity en gRPC)', () => {
         role: 'candidate',
       });
       expect(identity.calls).toEqual([
-        { method: 'Register', request: { ...registration, role: Role.ROLE_CANDIDATE } },
+        {
+          method: 'Register',
+          request: { ...registration, companyName: '', role: Role.ROLE_CANDIDATE },
+        },
       ]);
     });
 
