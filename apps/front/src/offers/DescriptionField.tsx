@@ -11,6 +11,7 @@ import {
 } from 'react-aria-components';
 
 import { Markdown } from '../components/Markdown';
+import { characterCount } from './character-count';
 import styles from './DescriptionField.module.css';
 
 /** Au plus 10 000 caractères, comme le vérifie le service offer. */
@@ -33,7 +34,8 @@ export interface DescriptionFieldProps {
 export function DescriptionField({ error, onChange, value }: Readonly<DescriptionFieldProps>) {
   const labelId = useId();
   const hasError = error !== undefined && error !== '';
-  const isTooLong = value.length > MAX_DESCRIPTION_LENGTH;
+  const length = characterCount(value);
+  const isTooLong = length > MAX_DESCRIPTION_LENGTH;
 
   return (
     <div className={styles['description']}>
@@ -65,7 +67,7 @@ export function DescriptionField({ error, onChange, value }: Readonly<Descriptio
                 Markdown accepté. Le HTML est retiré.
               </Text>
               <span className={isTooLong ? styles['over'] : styles['count']}>
-                {count.format(value.length)} / {count.format(MAX_DESCRIPTION_LENGTH)}
+                {count.format(length)} / {count.format(MAX_DESCRIPTION_LENGTH)}
               </span>
             </div>
             <FieldError className={styles['error']}>

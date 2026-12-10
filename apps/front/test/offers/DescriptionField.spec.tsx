@@ -39,6 +39,12 @@ describe('DescriptionField', () => {
     expect(screen.getByText(/^7 \/ 10.000$/)).toBeInTheDocument();
   });
 
+  it('compte un emoji pour un caractère, comme le serveur', () => {
+    render(<Editor initial="🚀🚀" />);
+
+    expect(screen.getByText(/^2 \/ 10.000$/)).toBeInTheDocument();
+  });
+
   it('affiche le Markdown rendu dans l’onglet Aperçu', async () => {
     render(<Editor initial={'## Missions\n\n- Concevoir les API'} />);
 

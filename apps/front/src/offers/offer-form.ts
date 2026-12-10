@@ -1,5 +1,6 @@
 import type { ContractType, NewOffer, OfferSkill, WorkMode } from '../api/offers';
 
+import { characterCount } from './character-count';
 import { MAX_DESCRIPTION_LENGTH } from './DescriptionField';
 
 /** Limites du service offer, revérifiées par lui : le front prévient plus tôt. */
@@ -56,11 +57,11 @@ export function checkOfferDraft(draft: OfferDraft): OfferDraftCheck {
   const experience = Number(draft.minExperienceYears);
 
   if (title === '') errors.title = 'Le titre est obligatoire.';
-  else if (title.length > MAX_TITLE_LENGTH)
+  else if (characterCount(title) > MAX_TITLE_LENGTH)
     errors.title = `Le titre doit faire au plus ${MAX_TITLE_LENGTH} caractères.`;
 
   if (city === '') errors.city = 'La ville est obligatoire.';
-  else if (city.length > MAX_CITY_LENGTH)
+  else if (characterCount(city) > MAX_CITY_LENGTH)
     errors.city = `La ville doit faire au plus ${MAX_CITY_LENGTH} caractères.`;
 
   if (draft.contractType === '') errors.contractType = 'Choisissez un type de contrat.';
@@ -78,7 +79,7 @@ export function checkOfferDraft(draft: OfferDraft): OfferDraftCheck {
   if (draft.skills.length === 0) errors.skills = 'Ajoutez au moins une compétence.';
 
   if (description === '') errors.description = 'La description est obligatoire.';
-  else if (draft.description.length > MAX_DESCRIPTION_LENGTH)
+  else if (characterCount(draft.description) > MAX_DESCRIPTION_LENGTH)
     errors.description = `La description dépasse ${new Intl.NumberFormat('fr-FR').format(MAX_DESCRIPTION_LENGTH)} caractères.`;
 
   if (Object.keys(errors).length > 0 || draft.contractType === '' || draft.workMode === '') {

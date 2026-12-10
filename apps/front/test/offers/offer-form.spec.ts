@@ -51,6 +51,15 @@ describe('checkOfferDraft', () => {
     expect(check).toEqual({ errors: { [field]: message }, ok: false });
   });
 
+  it('compte un emoji pour un caractère, comme le serveur', () => {
+    expect(checkOfferDraft({ ...VALID, title: '🚀'.repeat(120) }).ok).toBe(true);
+    expect(checkOfferDraft({ ...VALID, city: '🚀'.repeat(100) }).ok).toBe(true);
+    expect(checkOfferDraft({ ...VALID, description: '🚀'.repeat(10_000) }).ok).toBe(true);
+    expect(checkOfferDraft({ ...VALID, title: '🚀'.repeat(121) })).toMatchObject({
+      errors: { title: 'Le titre doit faire au plus 120 caractères.' },
+    });
+  });
+
   it.each(['', '-1', '51', '2.5', 'deux'])("refuse l'expérience « %s »", (value) => {
     const check = checkOfferDraft({ ...VALID, minExperienceYears: value });
 

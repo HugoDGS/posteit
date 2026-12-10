@@ -8,6 +8,7 @@ import { Button } from '../components/Button';
 import { ErrorMessage } from '../components/ErrorMessage';
 import { Field } from '../components/Field';
 import { SelectField } from '../components/SelectField';
+import { characterCount } from './character-count';
 import { DescriptionField } from './DescriptionField';
 import {
   checkOfferDraft,
@@ -110,7 +111,7 @@ export function OfferForm({ canSave, onSave, suggestions }: Readonly<OfferFormPr
       {state.kind === 'editing' && <ErrorMessage>{state.error}</ErrorMessage>}
       <Field
         error={errors.title}
-        hint={`${draft.title.length} / ${MAX_TITLE_LENGTH}`}
+        hint={`${characterCount(draft.title)} / ${MAX_TITLE_LENGTH}`}
         label="Titre"
         onChange={(event) => {
           update('title', event.target.value);
