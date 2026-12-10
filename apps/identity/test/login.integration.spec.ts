@@ -56,6 +56,26 @@ describe.skipIf(skipWithoutMongo)('Login, de bout en bout (gRPC + Mongo)', () =>
     expect(JSON.stringify(response)).not.toContain('scrypt');
   });
 
+  it('porte l’entreprise d’un recruteur dans le jeton et dans la réponse', async () => {
+    await identity.call('Register', {
+      companyName: 'Analytical Engines',
+      email: 'charles@example.org',
+      name: 'Charles Babbage',
+      password,
+      role: Role.ROLE_RECRUITER,
+    });
+    const response = await login('charles@example.org', password);
+    const { payload } = await jwtVerify(response.accessToken, identity.publicKey);
+
+    expect(response.user).toMatchObject({ companyAdmin: true, role: Role.ROLE_RECRUITER });
+    expect(response.user?.companyId).toMatch(/^[\da-f]{24}$/);
+    expect(payload).toMatchObject({
+      company_admin: true,
+      company_id: response.user?.companyId,
+      role: 'ROLE_RECRUITER',
+    });
+  });
+
   it('répond pareil à un mauvais mot de passe et à un email inconnu', async () => {
     const expected = { code: status.UNAUTHENTICATED, details: INVALID_CREDENTIALS };
 
