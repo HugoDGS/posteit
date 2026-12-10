@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "react": "catalog:",
+    "react-aria-components": "catalog:",
     "react-dom": "catalog:",
     "react-router": "catalog:"
   },
