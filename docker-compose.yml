@@ -123,6 +123,14 @@ services:
       FRONT_ORIGIN: ${FRONT_ORIGIN:-http://127.0.0.1:5173}
       IDENTITY_GRPC_URL: identity:50051
       JWT_PUBLIC_KEY_FILE: /run/secrets/jwt-public-key
+      # Podman rootless ne garde pas l'adresse source : la gateway voit tous les
+      # clients avec l'IP de son propre conteneur. Ici, les plafonds « par IP »
+      # de /auth valent donc pour toute la plateforme : ce n'est plus une
+      # protection par IP, c'est un garde-fou contre les abus en volume. Ils
+      # sont relevés pour ne pas bloquer la démo. Le plafond par IP et email
+      # garde sa valeur par défaut et revient, ici, à un plafond par email.
+      AUTH_LOGIN_LIMIT_PER_IP: ${COMPOSE_AUTH_LOGIN_LIMIT_PER_IP:-300}
+      AUTH_REGISTER_LIMIT_PER_IP: ${COMPOSE_AUTH_REGISTER_LIMIT_PER_IP:-100}
     # Le seul service publié, et sur la machine locale seulement.
     ports: ['127.0.0.1:${GATEWAY_PORT:-3000}:3000']
     secrets: [jwt-public-key]
