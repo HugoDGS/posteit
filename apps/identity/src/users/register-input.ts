@@ -2,6 +2,8 @@ import { type RegisterRequest, Role } from '@posteit/contracts/identity';
 import { GrpcStatus, rpcError } from '@posteit/utils';
 
 export interface RegisterInput {
+  /** Nom de l'entreprise que crée un recruteur ; absent pour un candidat. */
+  companyName?: string;
   email: string;
   name: string;
   password: string;
@@ -13,6 +15,7 @@ export type SelfServiceRole = Role.ROLE_CANDIDATE | Role.ROLE_RECRUITER;
 
 const EMAIL_MAX = 254;
 const NAME_MAX = 100;
+const COMPANY_NAME_MAX = 100;
 const PASSWORD_MIN = 12;
 const PASSWORD_MAX = 128;
 // Volontairement simple : la vraie preuve est la vérification de l'email (lot B).
@@ -46,7 +49,21 @@ export function parseRegisterRequest(request: RegisterRequest): RegisterInput {
     invalid('Rôle interdit : candidat ou recruteur uniquement.');
   }
 
-  return { email, name, password, role };
+  const companyName = request.companyName.trim();
+
+  if (role === Role.ROLE_CANDIDATE) {
+    if (companyName !== '') invalid('Un candidat ne crée pas d’entreprise.');
+
+    return { email, name, password, role };
+  }
+  if (length(companyName) < 1 || length(companyName) > COMPANY_NAME_MAX) {
+    invalid(`Le nom de l’entreprise doit faire de 1 à ${COMPANY_NAME_MAX} caractères.`);
+  }
+  if (CONTROL_CHARACTER.test(companyName)) {
+    invalid('Le nom de l’entreprise contient un caractère interdit.');
+  }
+
+  return { companyName, email, name, password, role };
 }
 
 function invalid(message: string): never {

@@ -3,9 +3,10 @@ import { InjectModel } from '@nestjs/mongoose';
 import { toTimestamp } from '@posteit/contracts';
 import { type User, type UserSummary } from '@posteit/contracts/identity';
 import { GrpcStatus, rpcError } from '@posteit/utils';
-import { type HydratedDocument, Model, mongo, type Types } from 'mongoose';
+import { type HydratedDocument, Model, mongo, Types } from 'mongoose';
 import { randomUUID } from 'node:crypto';
 
+import { CompanyRecord } from '../companies/company.schema.js';
 import { hashPassword, verifyPassword } from './password.js';
 import { normalizeEmail, type RegisterInput } from './register-input.js';
 import { parseUserId, parseUserIds } from './user-ids.js';
@@ -21,7 +22,10 @@ export class UsersService implements OnModuleInit {
   /** Hash d'un mot de passe aléatoire, vérifié quand l'email est inconnu. */
   private decoyHash = '';
 
-  constructor(@InjectModel(UserRecord.name) private readonly users: Model<UserRecord>) {}
+  constructor(
+    @InjectModel(UserRecord.name) private readonly users: Model<UserRecord>,
+    @InjectModel(CompanyRecord.name) private readonly companies: Model<CompanyRecord>,
+  ) {}
 
   /**
    * Email inconnu : on vérifie quand même un hash, avec les mêmes paramètres
@@ -68,35 +72,56 @@ export class UsersService implements OnModuleInit {
    */
   async onModuleInit(): Promise<void> {
     await this.users.init();
+    await this.companies.init();
     this.decoyHash = await hashPassword(randomUUID());
   }
 
+  /**
+   * Un recruteur crée son entreprise et en devient l'admin. Sans transaction
+   * (le Mongo du compose n'est pas un replica set), l'ordre compte : le compte
+   * d'abord, avec l'id de l'entreprise choisi à l'avance, pour que l'index
+   * unique de l'email écarte un doublon avant toute écriture d'entreprise ;
+   * puis l'entreprise. Si elle échoue, le compte est retiré : aucun recruteur
+   * ne reste sans entreprise.
+   */
   async register(input: RegisterInput): Promise<User> {
     const passwordHash = await hashPassword(input.password);
+    const companyId = input.companyName === undefined ? undefined : new Types.ObjectId();
+    let created: HydratedDocument<UserRecord>;
 
     try {
-      const created = await this.users.create({
+      created = await this.users.create({
+        companyAdmin: companyId !== undefined,
+        companyId,
         email: input.email,
         name: input.name,
         passwordHash,
         role: input.role,
       });
-
-      return toUser(created);
     } catch (error: unknown) {
       if (error instanceof mongo.MongoServerError && error.code === DUPLICATE_KEY) {
         throw rpcError(GrpcStatus.ALREADY_EXISTS, 'Cet email est déjà utilisé.');
       }
       throw error;
     }
+
+    if (companyId !== undefined) {
+      try {
+        await this.companies.create({ _id: companyId, name: input.companyName });
+      } catch (error: unknown) {
+        await this.users.deleteOne({ _id: created._id });
+        throw error;
+      }
+    }
+
+    return toUser(created);
   }
 }
 
 export function toUser(record: HydratedDocument<UserRecord>): User {
   return {
-    // Les entreprises arrivent avec #74 : aucun compte n'en a encore.
-    companyAdmin: false,
-    companyId: '',
+    companyAdmin: record.companyAdmin,
+    companyId: record.companyId?.toHexString() ?? '',
     createdAt: toTimestamp(record.createdAt),
     email: record.email,
     emailVerified: record.emailVerified,

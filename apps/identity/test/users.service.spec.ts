@@ -1,9 +1,11 @@
 import { RpcException } from '@nestjs/microservices';
 import { Role } from '@posteit/contracts/identity';
 import { GrpcStatus } from '@posteit/utils';
-import { type Model, mongo } from 'mongoose';
-import { describe, expect, it } from 'vitest';
+import { type Model, mongo, Types } from 'mongoose';
+import { describe, expect, it, vi } from 'vitest';
 
+import { type CompanyRecord } from '../src/companies/company.schema.js';
+import { type RegisterInput } from '../src/users/register-input.js';
 import { type UserRecord } from '../src/users/user.schema.js';
 import { UsersService } from '../src/users/users.service.js';
 
@@ -18,7 +20,7 @@ const input = {
 function serviceFailingWith(error: Error): UsersService {
   const model = { create: () => Promise.reject(error) } as unknown as Model<UserRecord>;
 
-  return new UsersService(model);
+  return new UsersService(model, {} as Model<CompanyRecord>);
 }
 
 describe('UsersService.register, erreurs de Mongo', () => {
@@ -46,4 +48,65 @@ describe('UsersService.register, erreurs de Mongo', () => {
       await expect(serviceFailingWith(failure).register(input)).rejects.toBe(failure);
     },
   );
+});
+
+/** Le compte est créé ; l'écriture de l'entreprise fait ce que dit `company`. */
+function service(company: () => Promise<unknown>) {
+  const userId = new Types.ObjectId();
+  const users = {
+    create: vi.fn((document: Record<string, unknown>) =>
+      Promise.resolve({ ...document, _id: userId, createdAt: new Date(), emailVerified: false }),
+    ),
+    deleteOne: vi.fn(() => Promise.resolve({ deletedCount: 1 })),
+  };
+  const companies = { create: vi.fn((_document: Record<string, unknown>) => company()) };
+
+  return {
+    companies,
+    service: new UsersService(
+      users as unknown as Model<UserRecord>,
+      companies as unknown as Model<CompanyRecord>,
+    ),
+    userId,
+    users,
+  };
+}
+
+describe('UsersService.register, entreprise du recruteur', () => {
+  const recruiter: RegisterInput = {
+    ...input,
+    companyName: 'Analytical Engines',
+    role: Role.ROLE_RECRUITER,
+  };
+
+  it('crée l’entreprise avec l’id déjà écrit dans le compte, et rend le recruteur admin', async () => {
+    const { companies, service: users, users: model } = service(() => Promise.resolve({}));
+    const user = await users.register(recruiter);
+    const [account] = model.create.mock.calls[0] ?? [];
+    const [company] = companies.create.mock.calls[0] ?? [];
+
+    expect(account).toMatchObject({ companyAdmin: true, role: Role.ROLE_RECRUITER });
+    expect(company).toEqual({ _id: account?.['companyId'], name: 'Analytical Engines' });
+    expect(user).toMatchObject({
+      companyAdmin: true,
+      companyId: (account?.['companyId'] as Types.ObjectId).toHexString(),
+    });
+  });
+
+  it('retire le compte si l’entreprise ne peut pas être écrite, et relance l’erreur', async () => {
+    const failure = new mongo.MongoNetworkError('connexion perdue');
+    const { service: users, userId, users: model } = service(() => Promise.reject(failure));
+
+    await expect(users.register(recruiter)).rejects.toBe(failure);
+    expect(model.deleteOne).toHaveBeenCalledWith({ _id: userId });
+  });
+
+  it('ne crée pas d’entreprise pour un candidat', async () => {
+    const { companies, service: users, users: model } = service(() => Promise.resolve({}));
+    const user = await users.register(input);
+
+    expect(companies.create).not.toHaveBeenCalled();
+    expect(model.create.mock.calls[0]?.[0]).toMatchObject({ companyAdmin: false });
+    expect(user).toMatchObject({ companyAdmin: false, companyId: '' });
+  });
 });
