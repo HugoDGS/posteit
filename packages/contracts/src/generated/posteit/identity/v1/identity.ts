@@ -74,7 +74,9 @@ export interface LoginResponse {
    * Émetteur (iss) posteit-identity et audience (aud) posteit-gateway, partagés
    * par TOKEN_ISSUER et TOKEN_AUDIENCE de @posteit/contracts/identity : la
    * gateway refuse tout autre émetteur ou audience. Claims : sub (id du
-   * compte), role (nom du rôle, ROLE_CANDIDATE…), iat et exp.
+   * compte), role (nom du rôle, ROLE_CANDIDATE…), iat et exp ; pour un
+   * recruteur qui a une entreprise, company_id et company_admin en plus. Leurs
+   * noms sont dans TOKEN_CLAIMS.
    */
   accessToken: string;
   /** Durée de validité en secondes. */
