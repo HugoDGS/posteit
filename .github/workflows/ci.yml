@@ -82,6 +82,7 @@ jobs:
         if: matrix.node != '26'
         env:
           IDENTITY_DB_URL: mongodb://127.0.0.1:27017/identity
+          OFFER_DB_URL: mongodb://127.0.0.1:27017/offer
           PROFILE_DB_URL: mongodb://127.0.0.1:27017/profile
           REDIS_URL: redis://127.0.0.1:6379
       # La couverture ne dépend pas de la version de Node : mesurée une fois.
@@ -90,6 +91,7 @@ jobs:
         if: matrix.node == '26'
         env:
           IDENTITY_DB_URL: mongodb://127.0.0.1:27017/identity
+          OFFER_DB_URL: mongodb://127.0.0.1:27017/offer
           PROFILE_DB_URL: mongodb://127.0.0.1:27017/profile
           REDIS_URL: redis://127.0.0.1:6379
       - name: Résumé de la couverture
