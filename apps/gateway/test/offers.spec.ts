@@ -225,6 +225,19 @@ describe('POST /offers (faux offer en gRPC)', () => {
     expect(offer.calls).toEqual([]);
   });
 
+  it('rend le message d’une compétence tel quel, sans le chemin du champ', async () => {
+    const skills = [
+      { id: 'typescript', label: 'TypeScript', mandatory: true },
+      { id: 'nestjs', label: '', mandatory: false },
+    ];
+
+    const response = await post(recruiter, { ...NEW_OFFER, skills }).expect(400);
+
+    expect(response.body).toMatchObject({
+      message: ['Le libellé d’une compétence doit faire de 1 à 100 caractères.'],
+    });
+  });
+
   it('rend la raison d’un refus d’offer : 400', async () => {
     offer.handlers['CreateOffer'] = () => {
       throw grpcError(

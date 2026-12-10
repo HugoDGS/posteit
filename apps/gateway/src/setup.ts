@@ -6,6 +6,8 @@ import helmet from 'helmet';
 
 import type { GatewayConfig } from './config.js';
 
+import { validationException } from './validation.js';
+
 /**
  * Réglages communs à main.ts et aux tests e2e : les tests vérifient ainsi la
  * même application que celle qui tourne.
@@ -28,7 +30,12 @@ export function setupApp(app: INestApplication, config: GatewayConfig): void {
   // Un champ inconnu dans le corps d'une requête est refusé (400), pas ignoré :
   // c'est notre première barrière contre l'injection NoSQL.
   app.useGlobalPipes(
-    new ValidationPipe({ forbidNonWhitelisted: true, transform: true, whitelist: true }),
+    new ValidationPipe({
+      exceptionFactory: validationException,
+      forbidNonWhitelisted: true,
+      transform: true,
+      whitelist: true,
+    }),
   );
 
   // Une erreur gRPC d'un service devient le code HTTP qui lui correspond ; une
