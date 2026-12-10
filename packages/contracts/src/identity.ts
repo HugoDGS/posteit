@@ -16,3 +16,15 @@ export function identityGrpcOptions(): GrpcServiceOptions {
  */
 export const TOKEN_ISSUER = 'posteit-identity';
 export const TOKEN_AUDIENCE = 'posteit-gateway';
+
+/**
+ * Claims des jetons d'accès, en plus de sub (id du compte). identity les
+ * écrit, la gateway les lit : une seule copie des noms, comme l'émetteur.
+ * company_id et company_admin ne sont présents que pour un recruteur qui a
+ * une entreprise.
+ */
+export const TOKEN_CLAIMS = {
+  companyAdmin: 'company_admin',
+  companyId: 'company_id',
+  role: 'role',
+} as const;

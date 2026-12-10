@@ -88,7 +88,32 @@ describe('guard de rôles', () => {
       .set('Authorization', await as('recruiter'))
       .expect(200);
 
-    expect(response.body).toEqual({ id: '6b17d8f55a4f89216edec419', role: 'recruiter' });
+    expect(response.body).toEqual({
+      companyAdmin: false,
+      id: '6b17d8f55a4f89216edec419',
+      role: 'recruiter',
+    });
+  });
+
+  it('donne l’entreprise du jeton à la route', async () => {
+    const token = await signAccessToken(keys, {
+      claims: {
+        company_admin: true,
+        company_id: '6b17d8f55a4f89216edec420',
+        role: 'ROLE_RECRUITER',
+      },
+    });
+    const response = await request(server)
+      .get('/test-roles/recruiter')
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+
+    expect(response.body).toEqual({
+      companyAdmin: true,
+      companyId: '6b17d8f55a4f89216edec420',
+      id: '6b17d8f55a4f89216edec419',
+      role: 'recruiter',
+    });
   });
 
   it.each(['candidate', 'admin'])(

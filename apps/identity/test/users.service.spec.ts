@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { RpcException } from '@nestjs/microservices';
 import { Role } from '@posteit/contracts/identity';
 import { GrpcStatus } from '@posteit/utils';
@@ -99,6 +100,20 @@ describe('UsersService.register, entreprise du recruteur', () => {
 
     await expect(users.register(recruiter)).rejects.toBe(failure);
     expect(model.deleteOne).toHaveBeenCalledWith({ _id: userId });
+  });
+
+  it('garde l’erreur d’origine et journalise le compte si sa suppression échoue aussi', async () => {
+    const failure = new mongo.MongoNetworkError('connexion perdue');
+    const { service: users, userId, users: model } = service(() => Promise.reject(failure));
+    const log = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => {
+      // silencieux : le test lit l'appel, pas la sortie
+    });
+
+    model.deleteOne.mockRejectedValueOnce(new Error('Mongo injoignable'));
+
+    await expect(users.register(recruiter)).rejects.toBe(failure);
+    expect(log).toHaveBeenCalledWith(expect.stringContaining(userId.toHexString()));
+    log.mockRestore();
   });
 
   it('ne crée pas d’entreprise pour un candidat', async () => {

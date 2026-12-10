@@ -76,6 +76,9 @@ describe('routes d’authentification (faux identity en gRPC)', () => {
       const response = await request(server).post('/auth/register').send(registration).expect(201);
 
       expect(response.body).toEqual({
+        companyAdmin: false,
+        // eslint-disable-next-line unicorn/no-null -- le JSON rend null, pas undefined
+        companyId: null,
         createdAt: '2026-12-08T10:20:00.000Z',
         email: 'ada@example.org',
         emailVerified: false,

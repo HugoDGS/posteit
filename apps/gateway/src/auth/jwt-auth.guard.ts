@@ -11,7 +11,7 @@ import {
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { ApiBearerAuth, ApiForbiddenResponse, ApiUnauthorizedResponse } from '@nestjs/swagger';
-import { TOKEN_AUDIENCE, TOKEN_ISSUER } from '@posteit/contracts/identity';
+import { TOKEN_AUDIENCE, TOKEN_CLAIMS, TOKEN_ISSUER } from '@posteit/contracts/identity';
 import { jwtVerify } from 'jose';
 
 import type { RoleName } from './auth.dto.js';
@@ -20,6 +20,10 @@ import { VERIFICATION_KEY, type VerificationKey } from './verification-key.js';
 
 /** Utilisateur authentifié, tiré du jeton : posé sur la requête par le guard. */
 export interface AuthUser {
+  /** Admin de son entreprise ; toujours false sans entreprise. */
+  companyAdmin: boolean;
+  /** Entreprise d'un recruteur, à passer aux services ; absente sinon. */
+  companyId?: string;
   id: string;
   role: RoleName;
 }
@@ -109,15 +113,41 @@ export class JwtAuthGuard implements CanActivate {
         issuer: TOKEN_ISSUER,
         requiredClaims: ['exp', 'iat', 'sub'],
       });
-      const role = TOKEN_ROLES.get(payload['role']);
+      const role = TOKEN_ROLES.get(payload[TOKEN_CLAIMS.role]);
 
       if (protectedHeader.kid !== this.key.kid || role === undefined || payload.sub === undefined) {
         throw new Error('jeton incomplet');
       }
 
-      return { id: payload.sub, role };
+      return { id: payload.sub, role, ...companyOf(payload, role) };
     } catch {
       throw new UnauthorizedException('Jeton d’accès manquant, invalide ou expiré.');
     }
   }
+}
+
+const OBJECT_ID = /^[\da-f]{24}$/;
+
+/**
+ * Entreprise du jeton. Une entreprise mal formée, ou portée par un autre rôle
+ * qu'un recruteur, rend tout le jeton invalide : il ne vient pas d'identity.
+ */
+function companyOf(
+  payload: Record<string, unknown>,
+  role: RoleName,
+): Pick<AuthUser, 'companyAdmin' | 'companyId'> {
+  const companyId = payload[TOKEN_CLAIMS.companyId];
+  const companyAdmin = payload[TOKEN_CLAIMS.companyAdmin];
+
+  if (companyId === undefined && companyAdmin === undefined) return { companyAdmin: false };
+  if (
+    role !== 'recruiter' ||
+    typeof companyId !== 'string' ||
+    !OBJECT_ID.test(companyId) ||
+    typeof companyAdmin !== 'boolean'
+  ) {
+    throw new Error('entreprise invalide');
+  }
+
+  return { companyAdmin, companyId };
 }
