@@ -70,11 +70,35 @@ describe('guard JWT et GET /me (faux identity en gRPC)', () => {
       .expect(200);
 
     expect(response.body).toMatchObject({
+      companyAdmin: false,
+      // eslint-disable-next-line unicorn/no-null -- le JSON rend null, pas undefined
+      companyId: null,
       email: 'ada@example.org',
       id: ada.id,
       role: 'candidate',
     });
     expect(identity.calls).toEqual([{ method: 'GetUser', request: { id: ada.id } }]);
+  });
+
+  it('rend l’entreprise d’un recruteur admin', async () => {
+    identity.handlers['GetUser'] = () => ({
+      user: {
+        ...ada,
+        companyAdmin: true,
+        companyId: '6b17d8f55a4f89216edec420',
+        role: Role.ROLE_RECRUITER,
+      },
+    });
+    const response = await request(server)
+      .get('/me')
+      .auth(await signAccessToken(keys), { type: 'bearer' })
+      .expect(200);
+
+    expect(response.body).toMatchObject({
+      companyAdmin: true,
+      companyId: '6b17d8f55a4f89216edec420',
+      role: 'recruiter',
+    });
   });
 
   it('accepte le schéma « bearer » en minuscules (RFC 7235, § 2.1)', async () => {
@@ -108,6 +132,34 @@ describe('guard JWT et GET /me (faux identity en gRPC)', () => {
     [
       'un rôle inconnu',
       async () => `Bearer ${await signAccessToken(keys, { claims: { role: 'ROLE_ROOT' } })}`,
+    ],
+    [
+      'une entreprise dans le jeton d’un candidat',
+      async () =>
+        `Bearer ${await signAccessToken(keys, {
+          claims: { company_admin: false, company_id: '6b17d8f55a4f89216edec420' },
+        })}`,
+    ],
+    [
+      'une entreprise qui n’est pas un ObjectId',
+      async () =>
+        `Bearer ${await signAccessToken(keys, {
+          claims: { company_admin: false, company_id: 'autre', role: 'ROLE_RECRUITER' },
+        })}`,
+    ],
+    [
+      'une entreprise sans company_admin',
+      async () =>
+        `Bearer ${await signAccessToken(keys, {
+          claims: { company_id: '6b17d8f55a4f89216edec420', role: 'ROLE_RECRUITER' },
+        })}`,
+    ],
+    [
+      'company_admin sans entreprise',
+      async () =>
+        `Bearer ${await signAccessToken(keys, {
+          claims: { company_admin: true, role: 'ROLE_RECRUITER' },
+        })}`,
     ],
     [
       'un autre émetteur',
