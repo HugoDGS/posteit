@@ -57,7 +57,7 @@ Tout ce qui était prévu est sur develop.
 **À changer**
 
 - Trois issues techniques livrées sans points (#112, #114, #124) : la vitesse du lot est sous-estimée.
-- #113 a attendu sa relecture deux jours : une PR du lot A n’a qu’une relectrice possible (rotation C → A), et rien n’est prévu quand elle est indisponible.
+- #113 a attendu sa relecture deux jours : une PR du lot A n’a qu’une relectrice possible (rotation C → A), sans relecteur de secours prévu.
 
 **Action pour le prochain sprint**
 
