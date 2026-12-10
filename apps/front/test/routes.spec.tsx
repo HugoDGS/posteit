@@ -28,8 +28,10 @@ describe('routes', () => {
   it("charge la page de l'éditeur d'offre à son ouverture", async () => {
     renderAt('/recrutement/offres/nouvelle');
 
+    // Le premier import de la page transforme React Aria et react-markdown :
+    // 1,5 s sur une machine de CI froide, au-delà du délai par défaut (1 s).
     expect(
-      await screen.findByRole('heading', { level: 1, name: 'Nouvelle offre' }),
+      await screen.findByRole('heading', { level: 1, name: 'Nouvelle offre' }, { timeout: 4000 }),
     ).toBeInTheDocument();
   });
 
