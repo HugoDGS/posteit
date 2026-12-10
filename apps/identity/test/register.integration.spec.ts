@@ -1,6 +1,7 @@
 import { status } from '@grpc/grpc-js';
 import { toDate } from '@posteit/contracts';
 import { type RegisterRequest, type RegisterResponse, Role } from '@posteit/contracts/identity';
+import { Types } from 'mongoose';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { type Identity, skipWithoutMongo, startIdentity } from './harness.js';
@@ -90,5 +91,44 @@ describe.skipIf(skipWithoutMongo)('Register, de bout en bout (gRPC + Mongo)', ()
     ).rejects.toMatchObject({
       code: status.INVALID_ARGUMENT,
     });
+  });
+
+  it('crée l’entreprise d’un recruteur et l’en rend admin', async () => {
+    const { user } = await register({
+      ...ada,
+      companyName: 'Analytical Engines',
+      email: 'charles@example.org',
+      role: Role.ROLE_RECRUITER,
+    });
+    const connection = await identity.database();
+    const company = await connection
+      .collection('companies')
+      .findOne({ _id: new Types.ObjectId(user?.companyId) });
+
+    expect(user).toMatchObject({ companyAdmin: true, role: Role.ROLE_RECRUITER });
+    expect(user?.companyId).toMatch(/^[\da-f]{24}$/);
+    expect(company).toMatchObject({ name: 'Analytical Engines' });
+  });
+
+  it('ne donne pas d’entreprise à un candidat', async () => {
+    const { user } = await register({ ...ada, email: 'mary@example.org' });
+
+    expect(user).toMatchObject({ companyAdmin: false, companyId: '' });
+  });
+
+  it('ne laisse pas d’entreprise orpheline quand l’email est déjà pris', async () => {
+    const connection = await identity.database();
+    const before = await connection.collection('companies').countDocuments();
+
+    await expect(
+      register({ ...ada, companyName: 'Doublon', role: Role.ROLE_RECRUITER }),
+    ).rejects.toMatchObject({ code: status.ALREADY_EXISTS });
+    expect(await connection.collection('companies').countDocuments()).toBe(before);
+  });
+
+  it('refuse un recruteur sans entreprise : INVALID_ARGUMENT', async () => {
+    await expect(
+      register({ ...ada, email: 'sans-entreprise@example.org', role: Role.ROLE_RECRUITER }),
+    ).rejects.toMatchObject({ code: status.INVALID_ARGUMENT });
   });
 });

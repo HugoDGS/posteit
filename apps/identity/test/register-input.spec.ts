@@ -46,10 +46,44 @@ describe('parseRegisterRequest', () => {
     });
   });
 
-  it('accepte le rôle recruteur', () => {
-    expect(parseRegisterRequest({ ...valid, role: Role.ROLE_RECRUITER }).role).toBe(
-      Role.ROLE_RECRUITER,
+  it('accepte un recruteur avec le nom de son entreprise, sans espaces autour', () => {
+    expect(
+      parseRegisterRequest({
+        ...valid,
+        companyName: '  Analytical Engines ',
+        role: Role.ROLE_RECRUITER,
+      }),
+    ).toMatchObject({ companyName: 'Analytical Engines', role: Role.ROLE_RECRUITER });
+  });
+
+  it.each(['', ' '.repeat(3), 'é'.repeat(101)])(
+    'refuse un recruteur sans nom d’entreprise valide : %j',
+    (companyName) => {
+      expectInvalid({ ...valid, companyName, role: Role.ROLE_RECRUITER }, /entreprise/);
+    },
+  );
+
+  it('accepte un nom d’entreprise de 100 caractères', () => {
+    const companyName = 'é'.repeat(100);
+
+    expect(
+      parseRegisterRequest({ ...valid, companyName, role: Role.ROLE_RECRUITER }).companyName,
+    ).toBe(companyName);
+  });
+
+  it('refuse un nom d’entreprise avec un caractère de contrôle', () => {
+    expectInvalid(
+      { ...valid, companyName: 'Analytical\nEngines', role: Role.ROLE_RECRUITER },
+      /caractère interdit/,
     );
+  });
+
+  it('refuse un candidat qui donne une entreprise', () => {
+    expectInvalid({ ...valid, companyName: 'Analytical Engines' }, /candidat/);
+  });
+
+  it('ignore une entreprise faite d’espaces pour un candidat', () => {
+    expect(parseRegisterRequest({ ...valid, companyName: '  ' })).not.toHaveProperty('companyName');
   });
 
   it.each([Role.ROLE_ADMIN, Role.ROLE_UNSPECIFIED])('refuse le rôle %s', (role) => {

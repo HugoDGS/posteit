@@ -308,6 +308,9 @@ catalogs:
     lint-staged:
       specifier: 17.6.3
       version: 17.6.3
+    mdast-util-from-markdown:
+      specifier: 2.1.0
+      version: 2.1.0
     mongoose:
       specifier: 9.13.1
       version: 9.13.1
@@ -347,6 +350,9 @@ catalogs:
     typescript-eslint:
       specifier: 8.74.0
       version: 8.74.0
+    unist-util-visit:
+      specifier: 5.2.0
+      version: 5.2.0
     unplugin-swc:
       specifier: 2.0.0
       version: 2.0.0
@@ -673,6 +679,9 @@ importers:
       '@posteit/utils':
         specifier: workspace:*
         version: link:../../packages/utils
+      mdast-util-from-markdown:
+        specifier: 'catalog:'
+        version: 2.1.0(supports-color@7.2.0)
       mongoose:
         specifier: 'catalog:'
         version: 9.13.1
@@ -682,6 +691,9 @@ importers:
       rxjs:
         specifier: 'catalog:'
         version: 7.8.2
+      unist-util-visit:
+        specifier: 'catalog:'
+        version: 5.2.0
     devDependencies:
       '@posteit/tsconfig':
         specifier: workspace:*

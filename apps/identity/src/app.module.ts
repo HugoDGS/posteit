@@ -3,6 +3,7 @@ import { MongooseModule } from '@nestjs/mongoose';
 
 import { SIGNING_KEY, type SigningKey } from './auth/signing-key.js';
 import { TokenService } from './auth/token.service.js';
+import { CompanyRecord, CompanySchema } from './companies/company.schema.js';
 import { IdentityController } from './identity.controller.js';
 import { UserRecord, UserSchema } from './users/user.schema.js';
 import { UsersService } from './users/users.service.js';
@@ -19,7 +20,10 @@ export class AppModule {
       controllers: [IdentityController],
       imports: [
         MongooseModule.forRoot(config.databaseUrl, CONNECTION),
-        MongooseModule.forFeature([{ name: UserRecord.name, schema: UserSchema }]),
+        MongooseModule.forFeature([
+          { name: CompanyRecord.name, schema: CompanySchema },
+          { name: UserRecord.name, schema: UserSchema },
+        ]),
       ],
       module: AppModule,
       providers: [

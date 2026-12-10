@@ -27,6 +27,17 @@ export class LoginDto {
 }
 
 export class UserDto {
+  @ApiProperty({ description: 'Admin de son entreprise : invite et retire les recruteurs.' })
+  companyAdmin!: boolean;
+
+  @ApiProperty({
+    description: 'Entreprise du recruteur ; null pour un candidat ou un admin.',
+    example: '6b17d8f55a4f89216edec420',
+    nullable: true,
+    type: String,
+  })
+  companyId!: null | string;
+
   @ApiProperty({ example: '2026-12-08T10:00:00.000Z', format: 'date-time' })
   createdAt!: string;
 
@@ -112,6 +123,10 @@ export function toUserDto(user: undefined | User): UserDto {
   }
 
   return Object.assign(new UserDto(), {
+    companyAdmin: user.companyAdmin,
+    // null et non undefined : la clé reste dans le JSON, le front n'a pas à deviner.
+    // eslint-disable-next-line unicorn/no-null -- voir ci-dessus
+    companyId: user.companyId === '' ? null : user.companyId,
     createdAt: createdAt.toISOString(),
     email: user.email,
     emailVerified: user.emailVerified,
