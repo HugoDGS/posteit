@@ -38,4 +38,10 @@ describe('Field', () => {
     expect(input).toHaveAccessibleDescription('Ce champ est obligatoire.');
     expect(screen.getByRole('alert')).toHaveTextContent('Ce champ est obligatoire.');
   });
+
+  it("relie l'aide et l'erreur au champ", () => {
+    render(<Field error="Trop long." hint="121 / 120" label="Titre" />);
+
+    expect(screen.getByLabelText('Titre')).toHaveAccessibleDescription('121 / 120 Trop long.');
+  });
 });
