@@ -19,9 +19,11 @@
     "@nestjs/mongoose": "catalog:",
     "@posteit/contracts": "workspace:*",
     "@posteit/utils": "workspace:*",
+    "mdast-util-from-markdown": "catalog:",
     "mongoose": "catalog:",
     "reflect-metadata": "catalog:",
-    "rxjs": "catalog:"
+    "rxjs": "catalog:",
+    "unist-util-visit": "catalog:"
   },
   "devDependencies": {
     "@posteit/tsconfig": "workspace:*",

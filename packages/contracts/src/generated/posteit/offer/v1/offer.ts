@@ -92,8 +92,9 @@ export interface Offer {
  * ObjectId ; title de 1 à 120 caractères ; description de 1 à 10 000
  * caractères ; location présente, avec une ville de 1 à 100 caractères ;
  * contract_type et work_mode autres que UNSPECIFIED ; de 1 à 30
- * compétences, chacune avec un id non vide et un libellé de 100 caractères
- * au plus, sans id en double ; min_experience_years de 0 à 50.
+ * compétences, chacune avec un id et un libellé de 1 à 100 caractères après
+ * trim, sans caractère de contrôle, et sans id en double ;
+ * min_experience_years de 0 à 50.
  */
 export interface CreateOfferRequest {
   /** Entreprise de l'appelant, propriétaire de l'offre. */
