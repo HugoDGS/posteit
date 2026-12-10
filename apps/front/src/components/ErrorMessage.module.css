@@ -1,0 +1,5 @@
+.error {
+  margin: var(--space-1) 0 0;
+  color: var(--color-danger);
+  font-size: var(--font-size-small);
+}

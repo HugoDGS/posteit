@@ -40,4 +40,10 @@ describe('Button', () => {
 
     expect(onClick).not.toHaveBeenCalled();
   });
+
+  it('garde la classe reçue en plus des siennes', () => {
+    render(<Button className="extra">Valider</Button>);
+
+    expect(screen.getByRole('button', { name: 'Valider' })).toHaveClass('extra');
+  });
 });

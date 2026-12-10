@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react';
 
+import styles from './ErrorMessage.module.css';
+
 export interface ErrorMessageProps {
   /** Rien n'est affiché si le message est vide. */
   readonly children?: ReactNode;
@@ -13,7 +15,7 @@ export function ErrorMessage({ children, id }: ErrorMessageProps) {
   }
 
   return (
-    <p id={id} role="alert">
+    <p className={styles['error']} id={id} role="alert">
       {children}
     </p>
   );

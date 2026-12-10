@@ -1,6 +1,7 @@
 import { type ComponentProps, useId } from 'react';
 
 import { ErrorMessage } from './ErrorMessage';
+import styles from './Field.module.css';
 
 export interface FieldProps extends Omit<ComponentProps<'input'>, 'id'> {
   /** Erreur de saisie, affichée sous le champ et reliée à lui. */
@@ -15,11 +16,14 @@ export function Field({ error, label, ...props }: Readonly<FieldProps>) {
   const hasError = error !== undefined && error !== '';
 
   return (
-    <div>
-      <label htmlFor={id}>{label}</label>
+    <div className={styles['field']}>
+      <label className={styles['label']} htmlFor={id}>
+        {label}
+      </label>
       <input
         aria-describedby={hasError ? errorId : undefined}
         aria-invalid={hasError}
+        className={styles['input']}
         id={id}
         {...props}
       />
