@@ -11,6 +11,9 @@ export interface AuthLimits {
 /** Adresse d'offer en local, comme OFFER_GRPC_URL dans .env.example. */
 export const DEFAULT_OFFER_GRPC_URL = '127.0.0.1:50052';
 
+/** Adresse de profile en local, comme PROFILE_GRPC_URL dans .env.example. */
+export const DEFAULT_PROFILE_GRPC_URL = '127.0.0.1:50054';
+
 export const DEFAULT_AUTH_LIMITS: AuthLimits = {
   loginPerAccount: 5,
   loginPerIp: 20,
@@ -30,6 +33,8 @@ export interface GatewayConfig {
   /** Adresse gRPC d'offer, au format hôte:port de @grpc/grpc-js. */
   offerGrpcUrl: string;
   port: number;
+  /** Adresse gRPC de profile, au format hôte:port de @grpc/grpc-js. */
+  profileGrpcUrl: string;
   /**
    * Nombre de proxys de confiance devant la gateway (réglage « trust proxy »
    * d'Express). 0 : l'adresse du client est celle de la connexion TCP, et
@@ -83,6 +88,11 @@ export function loadConfig(env: NodeJS.ProcessEnv): GatewayConfig {
     jwtPublicKeyFile: parseKeyFile(env['JWT_PUBLIC_KEY_FILE']),
     offerGrpcUrl: parseGrpcUrl('OFFER_GRPC_URL', env['OFFER_GRPC_URL'], DEFAULT_OFFER_GRPC_URL),
     port: parsePort(env['GATEWAY_PORT']),
+    profileGrpcUrl: parseGrpcUrl(
+      'PROFILE_GRPC_URL',
+      env['PROFILE_GRPC_URL'],
+      DEFAULT_PROFILE_GRPC_URL,
+    ),
     trustProxy: parseTrustProxy(env['TRUST_PROXY']),
   };
 }
