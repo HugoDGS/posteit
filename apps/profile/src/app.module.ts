@@ -3,6 +3,11 @@ import { MongooseModule } from '@nestjs/mongoose';
 
 import type { ProfileConfig } from './config.js';
 
+import { COMMUNES, loadCommunes } from './communes/communes.js';
+import { ProfileController } from './profile.controller.js';
+import { ProfileRecord, ProfileSchema } from './profiles/profile.schema.js';
+import { ProfilesService } from './profiles/profiles.service.js';
+
 // Mongo injoignable au démarrage : 5 essais de 5 s, puis échec et code 1, au
 // lieu des 9 essais de 30 s par défaut, pendant lesquels rien ne s'affiche.
 // Une fois connecté, le driver se reconnecte seul après une coupure.
@@ -12,8 +17,14 @@ const CONNECTION = { retryAttempts: 5, retryDelay: 1000, serverSelectionTimeoutM
 export class AppModule {
   static register(config: Pick<ProfileConfig, 'databaseUrl'>): DynamicModule {
     return {
-      imports: [MongooseModule.forRoot(config.databaseUrl, CONNECTION)],
+      controllers: [ProfileController],
+      imports: [
+        MongooseModule.forRoot(config.databaseUrl, CONNECTION),
+        MongooseModule.forFeature([{ name: ProfileRecord.name, schema: ProfileSchema }]),
+      ],
       module: AppModule,
+      // Lue une fois au démarrage : une table abîmée arrête profile tout de suite.
+      providers: [ProfilesService, { provide: COMMUNES, useFactory: () => loadCommunes() }],
     };
   }
 }

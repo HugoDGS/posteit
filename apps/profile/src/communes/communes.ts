@@ -61,3 +61,6 @@ export function parseCommunes(csv: string): Communes {
 
   return communes;
 }
+
+/** Jeton d'injection de la table, chargée une fois par AppModule. */
+export const COMMUNES = Symbol('COMMUNES');
