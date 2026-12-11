@@ -9,6 +9,7 @@ import {
   OfferStatus,
 } from '@posteit/contracts/offer';
 import { Types } from 'mongoose';
+import { setTimeout } from 'node:timers/promises';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { PUBLICATION_DAYS } from '../src/offers/offers.service.js';
@@ -78,6 +79,9 @@ describe.skipIf(skipWithoutMongo)('ChangeOfferStatus, de bout en bout (gRPC + Mo
 
   it('publie un brouillon, pour 60 jours à partir de maintenant', async () => {
     const id = await create();
+
+    // La création et la publication ne tombent pas dans la même milliseconde.
+    await setTimeout(5);
     const before = Date.now();
     const { offer: published } = await publish(id);
     const publishedAt = toDate(published?.publishedAt)?.getTime() ?? 0;
@@ -85,6 +89,8 @@ describe.skipIf(skipWithoutMongo)('ChangeOfferStatus, de bout en bout (gRPC + Mo
     expect(published?.status).toBe(OfferStatus.OFFER_STATUS_PUBLISHED);
     expect(publishedAt).toBeGreaterThanOrEqual(before - 1000);
     expect(toDate(published?.expiresAt)?.getTime()).toBe(publishedAt + PUBLICATION_DAYS * DAY_MS);
+    // Le matching relit les offres changées d'après updated_at : il bouge avec le statut.
+    expect(toDate(published?.updatedAt)?.getTime()).toBeGreaterThanOrEqual(publishedAt);
   });
 
   it('marque pourvue une offre publiée', async () => {
