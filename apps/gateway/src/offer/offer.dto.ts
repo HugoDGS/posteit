@@ -23,14 +23,14 @@ import {
 // Mêmes limites que offer.proto : la gateway refuse tôt, offer revérifie
 // (après trim, et en nettoyant la description).
 
-const CONTRACT_TYPES = {
+export const CONTRACT_TYPES = {
   apprenticeship: ContractType.CONTRACT_TYPE_APPRENTICESHIP,
   cdd: ContractType.CONTRACT_TYPE_CDD,
   cdi: ContractType.CONTRACT_TYPE_CDI,
   internship: ContractType.CONTRACT_TYPE_INTERNSHIP,
 } as const;
 
-const WORK_MODES = {
+export const WORK_MODES = {
   hybrid: WorkMode.WORK_MODE_HYBRID,
   on_site: WorkMode.WORK_MODE_ON_SITE,
   remote: WorkMode.WORK_MODE_REMOTE,
@@ -48,8 +48,8 @@ export type ContractTypeName = keyof typeof CONTRACT_TYPES;
 export type OfferStatusName = keyof typeof STATUSES;
 export type WorkModeName = keyof typeof WORK_MODES;
 
-const CONTRACT_TYPE_NAMES = Object.keys(CONTRACT_TYPES) as ContractTypeName[];
-const WORK_MODE_NAMES = Object.keys(WORK_MODES) as WorkModeName[];
+export const CONTRACT_TYPE_NAMES = Object.keys(CONTRACT_TYPES) as ContractTypeName[];
+export const WORK_MODE_NAMES = Object.keys(WORK_MODES) as WorkModeName[];
 
 export class CoordinatesDto {
   @ApiProperty({ example: 45.764, maximum: 90, minimum: -90 })

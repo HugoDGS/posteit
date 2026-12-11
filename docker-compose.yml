@@ -135,6 +135,31 @@ services:
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
 
+  profile:
+    profiles: [apps]
+    build:
+      context: .
+      dockerfile: apps/profile/Dockerfile
+    image: localhost/posteit-profile:dev
+    restart: unless-stopped
+    environment:
+      PROFILE_DB_URL: mongodb://profile-db:27017/profile
+      PROFILE_GRPC_URL: 0.0.0.0:50054
+    # Aucun port publié : seuls la gateway et le matching l'appellent.
+    depends_on:
+      profile-db:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, node, dist/healthcheck.js]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    mem_limit: 256m
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+
   gateway:
     profiles: [apps]
     build:
@@ -148,6 +173,7 @@ services:
       FRONT_ORIGIN: ${FRONT_ORIGIN:-http://127.0.0.1:5173}
       IDENTITY_GRPC_URL: identity:50051
       OFFER_GRPC_URL: offer:50052
+      PROFILE_GRPC_URL: profile:50054
       JWT_PUBLIC_KEY_FILE: /run/secrets/jwt-public-key
       # Podman rootless ne garde pas l'adresse source : la gateway voit tous les
       # clients avec l'IP de son propre conteneur. Ici, les plafonds « par IP »
@@ -164,6 +190,8 @@ services:
       identity:
         condition: service_healthy
       offer:
+        condition: service_healthy
+      profile:
         condition: service_healthy
     healthcheck:
       test: [CMD, node, dist/healthcheck.js]

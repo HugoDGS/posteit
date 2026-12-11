@@ -95,6 +95,27 @@ export interface ListProfilesResponse {
   nextPageToken: string;
 }
 
+export interface SearchCommunesRequest {
+  query: string;
+  /** De 1 à 20. 0 : 10 par défaut. Au-delà de 20 : ramené à 20. */
+  limit: number;
+}
+
+export interface Commune {
+  inseeCode: string;
+  /** Nom officiel. */
+  name: string;
+  /**
+   * Département, tiré du code INSEE (69, 2A, 974…) : il distingue les
+   * homonymes dans la liste.
+   */
+  department: string;
+}
+
+export interface SearchCommunesResponse {
+  communes: Commune[];
+}
+
 export const POSTEIT_PROFILE_V1_PACKAGE_NAME = "posteit.profile.v1";
 
 export interface ProfileServiceClient {
@@ -125,6 +146,18 @@ export interface ProfileServiceClient {
    */
 
   listProfiles(request: ListProfilesRequest): Observable<ListProfilesResponse>;
+
+  /**
+   * Communes de la table dont le nom commence par query, pour la liste où le
+   * candidat choisit sa ville. La comparaison ignore accents, casse, tirets
+   * et apostrophes : « saint e » trouve Saint-Étienne. Une query qui est un
+   * code INSEE de la table rend cette commune.
+   * Ordre : noms les plus courts d'abord (le nom exact en tête), puis alphabétique.
+   * Erreur : INVALID_ARGUMENT (query de moins de 2 ou plus de 100
+   * caractères, limit négative).
+   */
+
+  searchCommunes(request: SearchCommunesRequest): Observable<SearchCommunesResponse>;
 }
 
 export interface ProfileServiceController {
@@ -161,11 +194,25 @@ export interface ProfileServiceController {
   listProfiles(
     request: ListProfilesRequest,
   ): Promise<ListProfilesResponse> | Observable<ListProfilesResponse> | ListProfilesResponse;
+
+  /**
+   * Communes de la table dont le nom commence par query, pour la liste où le
+   * candidat choisit sa ville. La comparaison ignore accents, casse, tirets
+   * et apostrophes : « saint e » trouve Saint-Étienne. Une query qui est un
+   * code INSEE de la table rend cette commune.
+   * Ordre : noms les plus courts d'abord (le nom exact en tête), puis alphabétique.
+   * Erreur : INVALID_ARGUMENT (query de moins de 2 ou plus de 100
+   * caractères, limit négative).
+   */
+
+  searchCommunes(
+    request: SearchCommunesRequest,
+  ): Promise<SearchCommunesResponse> | Observable<SearchCommunesResponse> | SearchCommunesResponse;
 }
 
 export function ProfileServiceControllerMethods() {
   return function (constructor: Function) {
-    const grpcMethods: string[] = ["getProfile", "upsertProfile", "listProfiles"];
+    const grpcMethods: string[] = ["getProfile", "upsertProfile", "listProfiles", "searchCommunes"];
     for (const method of grpcMethods) {
       const descriptor: any = Reflect.getOwnPropertyDescriptor(constructor.prototype, method);
       GrpcMethod("ProfileService", method)(constructor.prototype[method], method, descriptor);

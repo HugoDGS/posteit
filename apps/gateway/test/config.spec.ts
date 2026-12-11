@@ -15,6 +15,7 @@ describe('loadConfig', () => {
       jwtPublicKeyFile: '../../.secrets/jwt-public.pem',
       offerGrpcUrl: '127.0.0.1:50052',
       port: 3000,
+      profileGrpcUrl: '127.0.0.1:50054',
       trustProxy: 0,
     });
   });
@@ -31,6 +32,7 @@ describe('loadConfig', () => {
         GATEWAY_PORT: '8080',
         IDENTITY_GRPC_URL: 'identity:50051',
         OFFER_GRPC_URL: 'offer:50052',
+        PROFILE_GRPC_URL: 'profile:50054',
         TRUST_PROXY: '1',
       }),
     ).toEqual({
@@ -41,6 +43,7 @@ describe('loadConfig', () => {
       jwtPublicKeyFile: '../../.secrets/jwt-public.pem',
       offerGrpcUrl: 'offer:50052',
       port: 8080,
+      profileGrpcUrl: 'profile:50054',
       trustProxy: 1,
     });
   });
@@ -71,13 +74,16 @@ describe('loadConfig', () => {
   );
 
   it.each(['50051', 'grpc://identity:50051', 'identity:0', 'identity:65536', 'identity:port'])(
-    'refuse IDENTITY_GRPC_URL et OFFER_GRPC_URL %j',
+    'refuse IDENTITY_GRPC_URL, OFFER_GRPC_URL et PROFILE_GRPC_URL %j',
     (url) => {
       expect(() => loadConfig({ ...KEY, IDENTITY_GRPC_URL: url })).toThrow(
         /IDENTITY_GRPC_URL.*hôte:port/,
       );
       expect(() => loadConfig({ ...KEY, OFFER_GRPC_URL: url })).toThrow(
         /OFFER_GRPC_URL.*hôte:port/,
+      );
+      expect(() => loadConfig({ ...KEY, PROFILE_GRPC_URL: url })).toThrow(
+        /PROFILE_GRPC_URL.*hôte:port/,
       );
     },
   );
