@@ -1,0 +1,5 @@
+# Faux secrets des tests, ignorés un par un par gitleaks (job « Recherche de
+# secrets »). Format : commit:fichier:règle:ligne, donné par gitleaks.
+
+# Faux JWT (signature « signature ») du test du masquage des logs.
+a08a17e2113e9b96fd8488b284bfc8dc80bda477:packages/utils/test/logger.spec.ts:jwt:6
