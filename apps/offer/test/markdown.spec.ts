@@ -1,19 +1,23 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { cleanMarkdown, MarkdownCleaningError } from '../src/offers/markdown.js';
 
-/** La plus courte de trois durées de nettoyage de `tags` balises <script> jamais fermées. */
-function fastestCleaning(tags: number): number {
-  let fastest = Number.POSITIVE_INFINITY;
+/**
+ * Le travail fait pour nettoyer `tags` balises <script> jamais fermées, compté
+ * en appels à RegExp.prototype.test : chaque recherche de la balise fermante
+ * en fait un par balise lue. Un compte, et non une durée : il ne dépend ni de
+ * la machine ni des autres tests lancés en parallèle.
+ */
+function regexTestsWhileCleaning(tags: number): number {
+  const test = vi.spyOn(RegExp.prototype, 'test');
 
-  for (let run = 0; run < 3; run += 1) {
-    const started = performance.now();
-
+  try {
     cleanMarkdown(`x ${'<script>'.repeat(tags)}`);
-    fastest = Math.min(fastest, performance.now() - started);
-  }
 
-  return fastest;
+    return test.mock.calls.length;
+  } finally {
+    test.mockRestore();
+  }
 }
 
 describe('cleanMarkdown', () => {
@@ -71,15 +75,13 @@ describe('cleanMarkdown', () => {
       expect(cleanMarkdown('aaa <script>let a = 0; bbb\n\nSuite')).toBe('aaa \n\nSuite');
     });
 
-    // Un rapport de durées, et non une durée : il ne dépend ni de la machine ni
-    // de la couverture de code (2 s n'a pas suffi à la CI sous Node 24).
-    // Mesuré : environ 2 entre N et 2N balises ; environ 4 si la visite ne
-    // saute plus le contenu coupé, en temps quadratique.
+    // Mesuré : deux fois plus de travail pour deux fois plus de balises
+    // (rapport 2,00) ; quatre fois plus (3,94) si la visite ne saute plus le
+    // contenu coupé, en temps quadratique. Un temps mesuré échouait en CI, où
+    // les tests de tous les paquets tournent en même temps.
     it('nettoie en temps linéaire des milliers de <script> jamais fermés', () => {
-      fastestCleaning(1000); // échauffement
-
-      expect(fastestCleaning(10_000) / fastestCleaning(5000)).toBeLessThan(3);
-    }, 20_000);
+      expect(regexTestsWhileCleaning(2000) / regexTestsWhileCleaning(1000)).toBeLessThan(3);
+    });
 
     it('retire les commentaires HTML', () => {
       expect(cleanMarkdown('<!-- caché -->\n\nTexte')).toBe('\n\nTexte');
