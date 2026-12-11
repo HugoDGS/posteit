@@ -2,14 +2,18 @@
 //
 // Champs prévus, à ajouter sans casser le contrat (ne pas réserver ces numéros :
 // on ne réserve que les champs supprimés) :
-//   LoginResponse.refresh_token = 4 (séance 4) ;
-//   RegisterRequest.invitation_token = 6 (invitations des recruteurs, #74).
-// RPC prévues : Refresh et Logout (séance 4), VerifyEmail (séance 5, lot B),
-// invitation et retrait des recruteurs (#74).
+//   LoginResponse.refresh_token = 4 (séance 4).
+// RPC prévues : Refresh et Logout (séance 4), VerifyEmail (séance 5, lot B).
 //
 // Entreprises : un recruteur appartient à une seule entreprise. Celui qui
 // s'inscrit sans invitation la crée et en devient l'admin ; les autres la
 // rejoignent par invitation. identity possède les entreprises.
+//
+// Actions de l'admin d'entreprise (CreateInvitation, ListRecruiters,
+// RemoveRecruiter) : requester_id est l'id du jeton, vérifié par la gateway.
+// identity relit le compte à chaque appel et exige un recruteur admin de son
+// entreprise, sinon PERMISSION_DENIED : un admin retiré perd ces droits tout
+// de suite, sans attendre l'expiration de son jeton.
 //
 // Emails : identity les normalise (trim, minuscules) à l'inscription comme à
 // la connexion. Identifiants : ObjectId MongoDB en chaîne hexadécimale.
@@ -46,6 +50,29 @@ service IdentityService {
   // c'est un bug de l'appelant, à ne pas masquer. Les identifiants inconnus
   // et les doublons sont ignorés ; l'ordre n'est pas garanti.
   rpc GetUsers(GetUsersRequest) returns (GetUsersResponse);
+
+  // Invitation d'un recruteur dans l'entreprise de l'admin, liée à son email.
+  // Le jeton est un secret aléatoire de 256 bits, rendu une seule fois :
+  // identity n'en garde que le SHA-256. Il sert une fois et expire après
+  // 7 jours. Un email qui a déjà un compte est accepté sans le dire, pour que
+  // l'invitation ne révèle pas quels comptes existent : c'est l'inscription
+  // qui échouera.
+  // Erreurs : INVALID_ARGUMENT (email invalide), PERMISSION_DENIED.
+  rpc CreateInvitation(CreateInvitationRequest) returns (CreateInvitationResponse);
+
+  // Recruteurs de l'entreprise de l'admin, admin compris, par date
+  // d'inscription. Erreur : PERMISSION_DENIED.
+  rpc ListRecruiters(ListRecruitersRequest) returns (ListRecruitersResponse);
+
+  // Retire un recruteur de l'entreprise : il garde son compte mais n'a plus
+  // d'entreprise. Ses jetons déjà émis restent valables jusqu'à leur
+  // expiration (15 min au plus) ; les suivants n'ont plus l'entreprise.
+  // Ses offres restent à l'entreprise.
+  // Erreurs : INVALID_ARGUMENT (id qui n'est pas un ObjectId),
+  // PERMISSION_DENIED, NOT_FOUND (aucun recruteur de cet id dans
+  // l'entreprise : celui d'une autre entreprise ne se distingue pas d'un id
+  // inconnu), FAILED_PRECONDITION (l'admin ne se retire pas lui-même).
+  rpc RemoveRecruiter(RemoveRecruiterRequest) returns (RemoveRecruiterResponse);
 }
 
 enum Role {
@@ -64,8 +91,9 @@ message User {
   // Rempli par la vérification de l'email (queue notifications).
   bool email_verified = 5;
   google.protobuf.Timestamp created_at = 6;
-  // Entreprise d'un recruteur (ObjectId), toujours remplie pour lui ; vide
-  // pour un candidat ou un admin plateforme. La gateway la prend dans le jeton
+  // Entreprise d'un recruteur (ObjectId), toujours remplie pour lui, sauf
+  // s'il a été retiré de son entreprise ; vide pour un candidat ou un admin
+  // plateforme. La gateway la prend dans le jeton
   // et la passe aux services (offer, application) pour vérifier l'appartenance.
   string company_id = 7;
   // Le recruteur est l'admin de son entreprise : il invite et retire les
@@ -83,8 +111,9 @@ message UserSummary {
 // Limites, sinon INVALID_ARGUMENT : email valide, 254 caractères au plus
 // après normalisation ; name de 1 à 100 caractères après trim ; password de
 // 12 à 128 caractères, et le maximum évite de hacher des entrées énormes ;
-// role vaut ROLE_CANDIDATE ou ROLE_RECRUITER ; company_name de 1 à 100
-// caractères après trim pour un recruteur, vide pour un candidat.
+// role vaut ROLE_CANDIDATE ou ROLE_RECRUITER ; pour un recruteur, soit
+// company_name de 1 à 100 caractères après trim, soit invitation_token, pas
+// les deux ; pour un candidat, ni l'un ni l'autre.
 // 128 caractères de mot de passe peuvent dépasser 72 octets : identity ne
 // doit donc pas utiliser bcrypt, qui ignore la suite sans erreur (scrypt de
 // node:crypto, par exemple).
@@ -98,6 +127,11 @@ message RegisterRequest {
   // Nom de l'entreprise que crée le recruteur. Les noms ne sont pas uniques :
   // deux entreprises peuvent s'appeler pareil, elles restent distinctes.
   string company_name = 5;
+  // Jeton d'une invitation (CreateInvitation) : le recruteur rejoint
+  // l'entreprise qui l'invite, sans en être l'admin. L'invitation doit viser
+  // cet email, ne pas avoir servi ni expiré. Sinon INVALID_ARGUMENT, avec le
+  // même message dans tous les cas, pour ne pas dire ce qui cloche.
+  string invitation_token = 6;
 }
 
 message RegisterResponse {
@@ -139,3 +173,32 @@ message GetUsersRequest {
 message GetUsersResponse {
   repeated UserSummary users = 1;
 }
+
+message CreateInvitationRequest {
+  string requester_id = 1;
+  // Email du recruteur invité : mêmes limites et même normalisation que
+  // RegisterRequest.email.
+  string email = 2;
+}
+
+message CreateInvitationResponse {
+  // 43 caractères base64url. La gateway le rend à l'admin, qui le transmet
+  // au recruteur dans le lien d'inscription.
+  string token = 1;
+  google.protobuf.Timestamp expires_at = 2;
+}
+
+message ListRecruitersRequest {
+  string requester_id = 1;
+}
+
+message ListRecruitersResponse {
+  repeated User recruiters = 1;
+}
+
+message RemoveRecruiterRequest {
+  string requester_id = 1;
+  string recruiter_id = 2;
+}
+
+message RemoveRecruiterResponse {}

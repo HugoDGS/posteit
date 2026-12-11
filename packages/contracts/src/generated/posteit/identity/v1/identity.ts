@@ -33,8 +33,9 @@ export interface User {
     | Timestamp
     | undefined;
   /**
-   * Entreprise d'un recruteur (ObjectId), toujours remplie pour lui ; vide
-   * pour un candidat ou un admin plateforme. La gateway la prend dans le jeton
+   * Entreprise d'un recruteur (ObjectId), toujours remplie pour lui, sauf
+   * s'il a été retiré de son entreprise ; vide pour un candidat ou un admin
+   * plateforme. La gateway la prend dans le jeton
    * et la passe aux services (offer, application) pour vérifier l'appartenance.
    */
   companyId: string;
@@ -56,8 +57,9 @@ export interface UserSummary {
  * Limites, sinon INVALID_ARGUMENT : email valide, 254 caractères au plus
  * après normalisation ; name de 1 à 100 caractères après trim ; password de
  * 12 à 128 caractères, et le maximum évite de hacher des entrées énormes ;
- * role vaut ROLE_CANDIDATE ou ROLE_RECRUITER ; company_name de 1 à 100
- * caractères après trim pour un recruteur, vide pour un candidat.
+ * role vaut ROLE_CANDIDATE ou ROLE_RECRUITER ; pour un recruteur, soit
+ * company_name de 1 à 100 caractères après trim, soit invitation_token, pas
+ * les deux ; pour un candidat, ni l'un ni l'autre.
  * 128 caractères de mot de passe peuvent dépasser 72 octets : identity ne
  * doit donc pas utiliser bcrypt, qui ignore la suite sans erreur (scrypt de
  * node:crypto, par exemple).
@@ -76,6 +78,13 @@ export interface RegisterRequest {
    * deux entreprises peuvent s'appeler pareil, elles restent distinctes.
    */
   companyName: string;
+  /**
+   * Jeton d'une invitation (CreateInvitation) : le recruteur rejoint
+   * l'entreprise qui l'invite, sans en être l'admin. L'invitation doit viser
+   * cet email, ne pas avoir servi ni expiré. Sinon INVALID_ARGUMENT, avec le
+   * même message dans tous les cas, pour ne pas dire ce qui cloche.
+   */
+  invitationToken: string;
 }
 
 export interface RegisterResponse {
@@ -120,6 +129,40 @@ export interface GetUsersResponse {
   users: UserSummary[];
 }
 
+export interface CreateInvitationRequest {
+  requesterId: string;
+  /**
+   * Email du recruteur invité : mêmes limites et même normalisation que
+   * RegisterRequest.email.
+   */
+  email: string;
+}
+
+export interface CreateInvitationResponse {
+  /**
+   * 43 caractères base64url. La gateway le rend à l'admin, qui le transmet
+   * au recruteur dans le lien d'inscription.
+   */
+  token: string;
+  expiresAt: Timestamp | undefined;
+}
+
+export interface ListRecruitersRequest {
+  requesterId: string;
+}
+
+export interface ListRecruitersResponse {
+  recruiters: User[];
+}
+
+export interface RemoveRecruiterRequest {
+  requesterId: string;
+  recruiterId: string;
+}
+
+export interface RemoveRecruiterResponse {
+}
+
 export const POSTEIT_IDENTITY_V1_PACKAGE_NAME = "posteit.identity.v1";
 
 export interface IdentityServiceClient {
@@ -160,6 +203,38 @@ export interface IdentityServiceClient {
    */
 
   getUsers(request: GetUsersRequest): Observable<GetUsersResponse>;
+
+  /**
+   * Invitation d'un recruteur dans l'entreprise de l'admin, liée à son email.
+   * Le jeton est un secret aléatoire de 256 bits, rendu une seule fois :
+   * identity n'en garde que le SHA-256. Il sert une fois et expire après
+   * 7 jours. Un email qui a déjà un compte est accepté sans le dire, pour que
+   * l'invitation ne révèle pas quels comptes existent : c'est l'inscription
+   * qui échouera.
+   * Erreurs : INVALID_ARGUMENT (email invalide), PERMISSION_DENIED.
+   */
+
+  createInvitation(request: CreateInvitationRequest): Observable<CreateInvitationResponse>;
+
+  /**
+   * Recruteurs de l'entreprise de l'admin, admin compris, par date
+   * d'inscription. Erreur : PERMISSION_DENIED.
+   */
+
+  listRecruiters(request: ListRecruitersRequest): Observable<ListRecruitersResponse>;
+
+  /**
+   * Retire un recruteur de l'entreprise : il garde son compte mais n'a plus
+   * d'entreprise. Ses jetons déjà émis restent valables jusqu'à leur
+   * expiration (15 min au plus) ; les suivants n'ont plus l'entreprise.
+   * Ses offres restent à l'entreprise.
+   * Erreurs : INVALID_ARGUMENT (id qui n'est pas un ObjectId),
+   * PERMISSION_DENIED, NOT_FOUND (aucun recruteur de cet id dans
+   * l'entreprise : celui d'une autre entreprise ne se distingue pas d'un id
+   * inconnu), FAILED_PRECONDITION (l'admin ne se retire pas lui-même).
+   */
+
+  removeRecruiter(request: RemoveRecruiterRequest): Observable<RemoveRecruiterResponse>;
 }
 
 export interface IdentityServiceController {
@@ -200,11 +275,57 @@ export interface IdentityServiceController {
    */
 
   getUsers(request: GetUsersRequest): Promise<GetUsersResponse> | Observable<GetUsersResponse> | GetUsersResponse;
+
+  /**
+   * Invitation d'un recruteur dans l'entreprise de l'admin, liée à son email.
+   * Le jeton est un secret aléatoire de 256 bits, rendu une seule fois :
+   * identity n'en garde que le SHA-256. Il sert une fois et expire après
+   * 7 jours. Un email qui a déjà un compte est accepté sans le dire, pour que
+   * l'invitation ne révèle pas quels comptes existent : c'est l'inscription
+   * qui échouera.
+   * Erreurs : INVALID_ARGUMENT (email invalide), PERMISSION_DENIED.
+   */
+
+  createInvitation(
+    request: CreateInvitationRequest,
+  ): Promise<CreateInvitationResponse> | Observable<CreateInvitationResponse> | CreateInvitationResponse;
+
+  /**
+   * Recruteurs de l'entreprise de l'admin, admin compris, par date
+   * d'inscription. Erreur : PERMISSION_DENIED.
+   */
+
+  listRecruiters(
+    request: ListRecruitersRequest,
+  ): Promise<ListRecruitersResponse> | Observable<ListRecruitersResponse> | ListRecruitersResponse;
+
+  /**
+   * Retire un recruteur de l'entreprise : il garde son compte mais n'a plus
+   * d'entreprise. Ses jetons déjà émis restent valables jusqu'à leur
+   * expiration (15 min au plus) ; les suivants n'ont plus l'entreprise.
+   * Ses offres restent à l'entreprise.
+   * Erreurs : INVALID_ARGUMENT (id qui n'est pas un ObjectId),
+   * PERMISSION_DENIED, NOT_FOUND (aucun recruteur de cet id dans
+   * l'entreprise : celui d'une autre entreprise ne se distingue pas d'un id
+   * inconnu), FAILED_PRECONDITION (l'admin ne se retire pas lui-même).
+   */
+
+  removeRecruiter(
+    request: RemoveRecruiterRequest,
+  ): Promise<RemoveRecruiterResponse> | Observable<RemoveRecruiterResponse> | RemoveRecruiterResponse;
 }
 
 export function IdentityServiceControllerMethods() {
   return function (constructor: Function) {
-    const grpcMethods: string[] = ["register", "login", "getUser", "getUsers"];
+    const grpcMethods: string[] = [
+      "register",
+      "login",
+      "getUser",
+      "getUsers",
+      "createInvitation",
+      "listRecruiters",
+      "removeRecruiter",
+    ];
     for (const method of grpcMethods) {
       const descriptor: any = Reflect.getOwnPropertyDescriptor(constructor.prototype, method);
       GrpcMethod("IdentityService", method)(constructor.prototype[method], method, descriptor);
