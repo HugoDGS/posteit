@@ -6,7 +6,7 @@
 // - compétences extraites du CV, pas encore validées (v1 enrichie), écrites
 //   par le job-runner via une RPC séparée : UpsertProfile remplace tout le
 //   profil et écraserait l'extraction ;
-// - CV : dépôt, statut de l'analyse ;
+// - statut de l'analyse du CV : FAILED, puis DONE, écrits par le job-runner ;
 // - rayon de mobilité, pour le critère de localisation du matching ;
 // - GetProfiles(user_ids), si le matching doit recharger quelques profils ;
 // - ListProfilesRequest.updated_after, pour que le matching ne relise que les
@@ -50,6 +50,21 @@ service ProfileService {
   // Erreur : INVALID_ARGUMENT (query de moins de 2 ou plus de 100
   // caractères, limit négative).
   rpc SearchCommunes(SearchCommunesRequest) returns (SearchCommunesResponse);
+
+  // Enregistre le CV du candidat (stocké dans GridFS) et met son analyse en
+  // queue cv-parsing. Un nouveau dépôt remplace l'ancien CV.
+  // Erreur : INVALID_ARGUMENT, voir les limites sur UploadCvRequest.
+  rpc UploadCv(UploadCvRequest) returns (UploadCvResponse);
+
+  // Description du CV, sans son contenu : pour savoir s'il y en a un.
+  // Erreurs : INVALID_ARGUMENT (user_id), NOT_FOUND (aucun CV déposé).
+  rpc GetCv(GetCvRequest) returns (GetCvResponse);
+
+  // Le CV et son contenu, pour le téléchargement. Le service ne contrôle pas
+  // qui le demande : la gateway ne le sert qu'au candidat lui-même (et, avec
+  // les candidatures, aux recruteurs des offres où il a postulé).
+  // Erreurs : INVALID_ARGUMENT (user_id), NOT_FOUND (aucun CV déposé).
+  rpc DownloadCv(DownloadCvRequest) returns (DownloadCvResponse);
 }
 
 message Profile {
@@ -134,4 +149,55 @@ message Commune {
 
 message SearchCommunesResponse {
   repeated Commune communes = 1;
+}
+
+// Analyse du CV par le job-runner (extraction des compétences).
+enum CvParsingStatus {
+  CV_PARSING_STATUS_UNSPECIFIED = 0;
+  // En queue cv-parsing, pas encore analysé.
+  CV_PARSING_STATUS_PENDING = 1;
+  CV_PARSING_STATUS_DONE = 2;
+  CV_PARSING_STATUS_FAILED = 3;
+}
+
+message Cv {
+  // Nom du fichier tel que déposé, nettoyé : il sert au téléchargement.
+  string file_name = 1;
+  // Taille en octets, 5 Mo (5 242 880) au plus.
+  int64 size = 2;
+  google.protobuf.Timestamp uploaded_at = 3;
+  CvParsingStatus parsing_status = 4;
+}
+
+// Limites, sinon INVALID_ARGUMENT : user_id est un ObjectId ; content n'est
+// pas vide, fait 5 Mo au plus et commence par la signature d'un PDF (%PDF-) :
+// le type est vérifié sur les octets, jamais sur le nom ; file_name de 255
+// caractères au plus (vide : « cv.pdf »).
+// Le message dépasse la limite gRPC par défaut de 4 Mo : profileGrpcOptions()
+// la relève pour le client et le serveur.
+message UploadCvRequest {
+  string user_id = 1;
+  string file_name = 2;
+  bytes content = 3;
+}
+
+message UploadCvResponse {
+  Cv cv = 1;
+}
+
+message GetCvRequest {
+  string user_id = 1;
+}
+
+message GetCvResponse {
+  Cv cv = 1;
+}
+
+message DownloadCvRequest {
+  string user_id = 1;
+}
+
+message DownloadCvResponse {
+  Cv cv = 1;
+  bytes content = 2;
 }

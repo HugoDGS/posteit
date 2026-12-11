@@ -94,6 +94,13 @@ export function parseUpsertProfileRequest(
   };
 }
 
+/** ObjectId d'identity, en minuscules : un seul profil par utilisateur, quelle que soit la casse reçue. */
+export function parseUserId(userId: string): string {
+  if (!OBJECT_ID.test(userId)) invalid("L'identifiant de l'utilisateur est invalide.");
+
+  return userId.toLowerCase();
+}
+
 function invalid(message: string): never {
   throw rpcError(GrpcStatus.INVALID_ARGUMENT, message);
 }
@@ -138,11 +145,4 @@ function parseSkills(skills: readonly Skill[]): Skill[] {
   if (byId.size > SKILLS_MAX) invalid(`Un profil compte au plus ${SKILLS_MAX} compétences.`);
 
   return [...byId.values()];
-}
-
-/** ObjectId d'identity, en minuscules : un seul profil par utilisateur, quelle que soit la casse reçue. */
-function parseUserId(userId: string): string {
-  if (!OBJECT_ID.test(userId)) invalid("L'identifiant de l'utilisateur est invalide.");
-
-  return userId.toLowerCase();
 }

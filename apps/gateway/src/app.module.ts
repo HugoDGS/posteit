@@ -18,6 +18,7 @@ import { IdentityClientModule } from './identity/identity.client.js';
 import { OfferClientModule } from './offer/offer.client.js';
 import { OffersController } from './offer/offers.controller.js';
 import { CommunesController } from './profile/communes.controller.js';
+import { CvController } from './profile/cv.controller.js';
 import { ProfileClientModule } from './profile/profile.client.js';
 import { ProfilesController } from './profile/profiles.controller.js';
 
@@ -32,6 +33,7 @@ export class AppModule {
       controllers: [
         AuthController,
         CommunesController,
+        CvController,
         HealthController,
         MeController,
         OffersController,

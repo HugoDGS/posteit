@@ -145,9 +145,13 @@ services:
     environment:
       PROFILE_DB_URL: mongodb://profile-db:27017/profile
       PROFILE_GRPC_URL: 0.0.0.0:50054
+      # Analyse des CV déposés : queue cv-parsing.
+      REDIS_URL: redis://redis:6379
     # Aucun port publié : seuls la gateway et le matching l'appellent.
     depends_on:
       profile-db:
+        condition: service_healthy
+      redis:
         condition: service_healthy
     healthcheck:
       test: [CMD, node, dist/healthcheck.js]
