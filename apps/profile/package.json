@@ -13,12 +13,14 @@
   "dependencies": {
     "@grpc/grpc-js": "catalog:",
     "@grpc/proto-loader": "catalog:",
+    "@nestjs/bullmq": "catalog:",
     "@nestjs/common": "catalog:",
     "@nestjs/core": "catalog:",
     "@nestjs/microservices": "catalog:",
     "@nestjs/mongoose": "catalog:",
     "@posteit/contracts": "workspace:*",
     "@posteit/utils": "workspace:*",
+    "bullmq": "catalog:",
     "mongoose": "catalog:",
     "reflect-metadata": "catalog:",
     "rxjs": "catalog:"

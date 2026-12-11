@@ -105,6 +105,28 @@ describe.skipIf(skipWithoutMongo)(
       expect(await files()).toHaveLength(1);
     });
 
+    it('met l’analyse de chaque dépôt en queue cv-parsing, une fois par fichier', async () => {
+      const userId = '6751f0c2a1b2c3d4e5f60752';
+
+      await upload(userId, pdf('un'));
+      await upload(userId, pdf('deux'));
+
+      const [current] = await profile.database
+        .collection('cvs.files')
+        .find({ 'metadata.userId': userId })
+        .toArray();
+      const fileId = current?._id.toHexString() ?? '';
+      const jobs = await profile.parsing.getJobs(['waiting']);
+      const forUser = jobs.filter((job) => (job.data as { userId: string }).userId === userId);
+
+      expect(forUser).toHaveLength(2);
+      expect(await profile.parsing.getJob(fileId)).toMatchObject({
+        data: { fileId, userId },
+        name: 'parse',
+        opts: { attempts: 3 },
+      });
+    });
+
     it('garde un seul CV, et un seul fichier, après des dépôts simultanés', async () => {
       const userId = '6751f0c2a1b2c3d4e5f60751';
 
@@ -125,5 +147,19 @@ describe.skipIf(skipWithoutMongo)(
       expect(record?.['fileId']).toStrictEqual(owned[0]?._id);
       expect(owned[0]?.['filename']).toBe(cv?.fileName);
     });
+
+    it('répond UNAVAILABLE sans attendre quand Redis est injoignable', async () => {
+      const offline = await startProfile('redis://127.0.0.1:1');
+
+      try {
+        const started = Date.now();
+        const call = offline.call('UploadCv', { content: pdf('x'), userId: USER_ID });
+
+        expect(await codeOf(call)).toBe(status.UNAVAILABLE);
+        expect(Date.now() - started).toBeLessThan(4000);
+      } finally {
+        await offline.close();
+      }
+    }, 15_000);
   },
 );

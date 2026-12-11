@@ -8,13 +8,21 @@ import {
   status as Status,
 } from '@grpc/grpc-js';
 import { loadSync } from '@grpc/proto-loader';
-import { profileGrpcOptions } from '@posteit/contracts/profile';
+import { PROFILE_MAX_MESSAGE_BYTES, profileGrpcOptions } from '@posteit/contracts/profile';
 
 import { grpcError } from './fake-identity.js';
 
 type Handler = (request: Record<string, unknown>) => object | Promise<object>;
 
-const METHODS = ['GetProfile', 'ListProfiles', 'SearchCommunes', 'UpsertProfile'];
+const METHODS = [
+  'DownloadCv',
+  'GetCv',
+  'GetProfile',
+  'ListProfiles',
+  'SearchCommunes',
+  'UploadCv',
+  'UpsertProfile',
+];
 
 /**
  * Faux service profile, sur le vrai .proto, comme FakeIdentity : chaque test
@@ -23,7 +31,11 @@ const METHODS = ['GetProfile', 'ListProfiles', 'SearchCommunes', 'UpsertProfile'
 export class FakeProfile {
   readonly calls: { method: string; request: Record<string, unknown> }[] = [];
   handlers: Record<string, Handler> = {};
-  private readonly server = new Server();
+  // Les limites de taille du vrai profile : un CV de 5 Mo passe dans les deux sens.
+  private readonly server = new Server({
+    'grpc.max_receive_message_length': PROFILE_MAX_MESSAGE_BYTES,
+    'grpc.max_send_message_length': PROFILE_MAX_MESSAGE_BYTES,
+  });
 
   async start(): Promise<string> {
     const { loader, protoPath } = profileGrpcOptions();

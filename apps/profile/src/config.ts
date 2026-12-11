@@ -3,6 +3,8 @@ export interface ProfileConfig {
   databaseUrl: string;
   /** Adresse d'écoute gRPC : 127.0.0.1:50054 en local, 0.0.0.0:50054 en conteneur. */
   grpcUrl: string;
+  /** URL Redis des queues BullMQ : profile y met l'analyse de chaque CV déposé (cv-parsing). */
+  redisUrl: string;
 }
 
 export class ConfigError extends Error {
@@ -13,6 +15,7 @@ export function loadConfig(env: NodeJS.ProcessEnv): ProfileConfig {
   return {
     databaseUrl: parseDatabaseUrl(env['PROFILE_DB_URL']),
     grpcUrl: parseGrpcUrl(env['PROFILE_GRPC_URL']),
+    redisUrl: parseRedisUrl(env['REDIS_URL']),
   };
 }
 
@@ -47,6 +50,18 @@ function parseGrpcUrl(raw: string | undefined): string {
     throw new ConfigError(
       `PROFILE_GRPC_URL doit être de la forme hôte:port, par exemple 127.0.0.1:50054, reçu « ${raw} ».`,
     );
+  }
+
+  return raw;
+}
+
+/** redis:// ou rediss://, avec utilisateur, mot de passe et numéro de base au besoin. */
+function parseRedisUrl(raw: string | undefined): string {
+  if (raw === undefined || raw === '') {
+    throw new ConfigError('REDIS_URL est manquante, par exemple redis://127.0.0.1:6379.');
+  }
+  if (!/^rediss?:\/\/[^\s/]+(?:\/\d+)?$/.test(raw)) {
+    throw new ConfigError('REDIS_URL doit être de la forme redis://hôte:port[/base].');
   }
 
   return raw;
