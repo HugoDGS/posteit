@@ -13,13 +13,19 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 import { AppModule } from '../src/app.module.js';
 import { loadConfig } from '../src/config.js';
-import { NO_COMPANY_MESSAGE } from '../src/offer/offers.controller.js';
+import {
+  FORBIDDEN_CHANGE_STATUS,
+  FORBIDDEN_CREATE,
+  NO_COMPANY_MESSAGE,
+} from '../src/offer/offers.controller.js';
 import { setupApp } from '../src/setup.js';
 import { grpcError } from './fake-identity.js';
 import { FakeOffer } from './fake-offer.js';
 import { createTestKeys, signAccessToken, type TestKeys } from './tokens.js';
 
 const COMPANY_ID = '6b17d8f55a4f89216edec420';
+/** Le refus du guard de rôles, à distinguer de celui d'un recruteur sans entreprise. */
+const ROLE_REFUSED = 'Votre rôle ne donne pas accès à cette ressource.';
 const USER_ID = '6b17d8f55a4f89216edec419';
 
 /** Le corps qu'envoie le front (apps/front/src/api/offers.ts). */
@@ -208,10 +214,13 @@ describe('routes des offres (faux offer en gRPC)', () => {
     expect(offer.calls).toEqual([]);
   });
 
-  it('refuse un candidat : 403', async () => {
+  it('refuse un candidat par son rôle : 403, sans appeler offer', async () => {
     const candidate = await signAccessToken(keys);
 
-    await post(candidate).expect(403);
+    const response = await post(candidate).expect(403);
+
+    // Le refus vient de @Roles('recruiter'), pas du contrôle d'entreprise.
+    expect(response.body).toMatchObject({ message: ROLE_REFUSED });
     expect(offer.calls).toEqual([]);
   });
 
@@ -390,14 +399,15 @@ describe('routes des offres (faux offer en gRPC)', () => {
       expect(offer.calls).toEqual([]);
     });
 
-    it('refuse un candidat, et un recruteur sans entreprise : 403, sans appeler offer', async () => {
+    it('refuse un candidat par son rôle, et un recruteur sans entreprise : 403, sans appeler offer', async () => {
       const candidate = await signAccessToken(keys);
       const withoutCompany = await signAccessToken(keys, { claims: { role: 'ROLE_RECRUITER' } });
 
-      await patch(candidate, { status: 'published' }).expect(403);
-      const response = await patch(withoutCompany, { status: 'published' }).expect(403);
+      const byRole = await patch(candidate, { status: 'published' }).expect(403);
+      const byCompany = await patch(withoutCompany, { status: 'published' }).expect(403);
 
-      expect(response.body).toMatchObject({ message: NO_COMPANY_MESSAGE });
+      expect(byRole.body).toMatchObject({ message: ROLE_REFUSED });
+      expect(byCompany.body).toMatchObject({ message: NO_COMPANY_MESSAGE });
       expect(offer.calls).toEqual([]);
     });
 
@@ -419,5 +429,25 @@ describe('routes des offres (faux offer en gRPC)', () => {
 
       expect(response.body).toMatchObject({ message: details });
     });
+  });
+
+  it('documente dans Swagger tous les 403 des routes des offres', async () => {
+    const response = await request(server).get('/docs-json').expect(200);
+    const paths = (
+      response.body as {
+        paths: Record<
+          string,
+          Record<string, { responses: Record<string, { description: string }> }>
+        >;
+      }
+    ).paths;
+
+    const create = paths['/offers']?.['post']?.responses['403']?.description;
+    const changeStatus = paths['/offers/{id}/status']?.['patch']?.responses['403']?.description;
+
+    expect(create).toContain('Réservée aux rôles : recruiter.');
+    expect(create).toContain(FORBIDDEN_CREATE);
+    expect(changeStatus).toContain('Réservée aux rôles : recruiter.');
+    expect(changeStatus).toContain(FORBIDDEN_CHANGE_STATUS);
   });
 });
