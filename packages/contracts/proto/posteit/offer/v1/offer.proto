@@ -1,6 +1,7 @@
 // Offres d'emploi et de stage : rédaction, publication, consultation.
 // Périmètre v1 (sprint S3) : créer un brouillon, lire une offre, lister les
-// offres page par page, changer le statut d'une offre.
+// offres page par page, changer le statut d'une offre, passer en EXPIRED les
+// offres échues (job de maintenance).
 //
 // Évolutions prévues, sans casser le contrat (ajouts uniquement) :
 // - modifier un brouillon (UpdateOffer) ;
@@ -60,6 +61,15 @@ service OfferService {
   // entreprise), PERMISSION_DENIED (offre publiée d'une autre entreprise),
   // FAILED_PRECONDITION (transition interdite, ou statut déjà atteint).
   rpc ChangeOfferStatus(ChangeOfferStatusRequest) returns (ChangeOfferStatusResponse);
+
+  // Interne : appelée par le job-runner (job planifié expire-offers de la
+  // queue maintenance), jamais exposée par la gateway. Passe en EXPIRED les
+  // offres PUBLISHED dont expires_at <= maintenant, selon l'horloge d'offer :
+  // la même frontière que ChangeOfferStatus, pour qui une offre dont
+  // expires_at > maintenant est encore en ligne. updated_at bouge avec le
+  // statut. Rejouée, elle ne change rien de plus : plusieurs instances peuvent
+  // l'appeler sans risque.
+  rpc ExpireOffers(ExpireOffersRequest) returns (ExpireOffersResponse);
 }
 
 // Cycle de vie : brouillon → publiée → pourvue, expirée ou suspendue. Seule
@@ -198,4 +208,12 @@ message ChangeOfferStatusRequest {
 
 message ChangeOfferStatusResponse {
   Offer offer = 1;
+}
+
+// Vide : des champs pourront s'ajouter sans casser le contrat.
+message ExpireOffersRequest {}
+
+message ExpireOffersResponse {
+  // Nombre d'offres passées en EXPIRED par cet appel.
+  int32 expired_count = 1;
 }
