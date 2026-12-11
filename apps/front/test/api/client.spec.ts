@@ -217,3 +217,34 @@ describe('createApiClient', () => {
     });
   });
 });
+
+describe('createApiClient, fichiers', () => {
+  it('envoie un FormData tel quel, sans Content-Type JSON', async () => {
+    const { client, fetchMock } = clientReturning(jsonResponse({}));
+    const body = new FormData();
+
+    body.append('cv', new File(['%PDF-'], 'cv.pdf'));
+    await client.request('/profiles/me/cv', { body, method: 'PUT' });
+
+    const { headers, init } = lastRequest(fetchMock);
+
+    expect(init?.body).toBe(body);
+    expect(headers.has('Content-Type')).toBe(false);
+  });
+
+  it('rend un Blob avec responseType blob, et lit toujours les erreurs en JSON', async () => {
+    const ok = clientReturning(
+      new Response('%PDF-1.7', { headers: { 'Content-Type': 'application/pdf' } }),
+    );
+    const result = await ok.client.request<Blob>('/f', { responseType: 'blob' });
+
+    expect(result.ok && (await result.data.text())).toBe('%PDF-1.7');
+
+    const failed = clientReturning(jsonResponse({ message: 'Aucun CV.' }, { status: 404 }));
+
+    expect(await failed.client.request('/f', { responseType: 'blob' })).toMatchObject({
+      error: { message: 'Aucun CV.', status: 404 },
+      ok: false,
+    });
+  });
+});

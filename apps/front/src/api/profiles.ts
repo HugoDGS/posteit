@@ -75,3 +75,39 @@ export function searchCommunes(
 
   return client.request<readonly Commune[]>(`/communes?${parameters.toString()}`, context);
 }
+
+/** Taille maximale d'un CV : 5 Mo, comme la gateway. */
+export const CV_MAX_BYTES = 5 * 1024 * 1024;
+
+/** Le CV déposé, sans son contenu. */
+export interface Cv {
+  readonly fileName: string;
+  /** Extraction des compétences : en attente, faite ou échouée. */
+  readonly parsingStatus: 'done' | 'failed' | 'pending';
+  /** En octets. */
+  readonly size: number;
+  readonly uploadedAt: string;
+}
+
+/** Le PDF du CV, à enregistrer sur le poste du candidat. */
+export function downloadMyCv(client: ApiClient, context: RequestContext): Promise<ApiResult<Blob>> {
+  return client.request<Blob>('/profiles/me/cv/file', { ...context, responseType: 'blob' });
+}
+
+/** Le CV du candidat connecté ; une erreur 404 s'il n'en a pas déposé. */
+export function getMyCv(client: ApiClient, context: RequestContext): Promise<ApiResult<Cv>> {
+  return client.request<Cv>('/profiles/me/cv', context);
+}
+
+/** Dépose le CV, qui remplace le précédent ; la gateway vérifie le PDF et sa taille. */
+export function uploadMyCv(
+  client: ApiClient,
+  file: File,
+  context: RequestContext,
+): Promise<ApiResult<Cv>> {
+  const body = new FormData();
+
+  body.append('cv', file, file.name);
+
+  return client.request<Cv>('/profiles/me/cv', { ...context, body, method: 'PUT' });
+}
