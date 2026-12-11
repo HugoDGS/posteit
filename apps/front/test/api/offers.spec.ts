@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { createApiClient } from '../../src/api/client';
-import { createOffer, type NewOffer, type Offer } from '../../src/api/offers';
+import { changeOfferStatus, createOffer, type NewOffer, type Offer } from '../../src/api/offers';
 
 const NEW_OFFER: NewOffer = {
   contractType: 'cdi',
@@ -64,5 +64,30 @@ describe('createOffer', () => {
       error: { kind: 'http', message: 'La description ne peut pas être vide.', status: 400 },
       ok: false,
     });
+  });
+});
+
+describe('changeOfferStatus', () => {
+  it('envoie le statut en PATCH sur /offers/:id/status avec le jeton', async () => {
+    const published: Offer = { ...CREATED, status: 'published' };
+    const { client, fetchMock } = clientReturning(Response.json(published));
+
+    const result = await changeOfferStatus(client, CREATED.id, 'published', { token: 'a.b.c' });
+
+    expect(result).toEqual({ data: published, ok: true });
+    const [url, init] = fetchMock.mock.lastCall ?? [];
+
+    expect(url).toBe(`https://gateway.test/offers/${CREATED.id}/status`);
+    expect(init?.method).toBe('PATCH');
+    expect(new Headers(init?.headers).get('Authorization')).toBe('Bearer a.b.c');
+    expect(JSON.parse(init?.body as string)).toEqual({ status: 'published' });
+  });
+
+  it('encode l’identifiant dans l’adresse', async () => {
+    const { client, fetchMock } = clientReturning(Response.json(CREATED));
+
+    await changeOfferStatus(client, '../admin', 'filled', { token: 'a.b.c' });
+
+    expect(fetchMock.mock.lastCall?.[0]).toBe('https://gateway.test/offers/..%2Fadmin/status');
   });
 });

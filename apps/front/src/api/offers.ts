@@ -62,7 +62,28 @@ export interface OfferSkill {
 
 export type OfferStatus = 'draft' | 'expired' | 'filled' | 'published' | 'suspended';
 
+/** Les statuts qu'un recruteur peut poser : publier un brouillon, puis marquer l'offre pourvue. */
+export type RecruiterStatus = 'filled' | 'published';
+
 export type WorkMode = 'hybrid' | 'on_site' | 'remote';
+
+/**
+ * Publie un brouillon, ou marque pourvue une offre publiée. La gateway refuse
+ * une transition interdite ou une offre échue, avec la raison (400).
+ */
+export function changeOfferStatus(
+  client: ApiClient,
+  offerId: string,
+  status: RecruiterStatus,
+  { signal, token }: CreateOfferOptions,
+): Promise<ApiResult<Offer>> {
+  return client.request<Offer>(`/offers/${encodeURIComponent(offerId)}/status`, {
+    body: { status },
+    method: 'PATCH',
+    signal,
+    token,
+  });
+}
 
 /** Crée l'offre en brouillon pour l'entreprise du recruteur connecté. */
 export function createOffer(
