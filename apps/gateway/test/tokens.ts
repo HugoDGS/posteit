@@ -26,11 +26,12 @@ export function signAccessToken(
     expiresIn?: string;
     issuer?: string;
     kid?: string;
+    subject?: string;
   } = {},
 ): Promise<string> {
   return new SignJWT({ role: 'ROLE_CANDIDATE', ...changes.claims })
     .setProtectedHeader({ alg: 'EdDSA', kid: changes.kid ?? keys.verificationKey.kid, typ: 'JWT' })
-    .setSubject('6b17d8f55a4f89216edec419')
+    .setSubject(changes.subject ?? '6b17d8f55a4f89216edec419')
     .setIssuer(changes.issuer ?? TOKEN_ISSUER)
     .setAudience(changes.audience ?? TOKEN_AUDIENCE)
     .setIssuedAt()

@@ -35,19 +35,30 @@ export class CvDto {
  * un nom ASCII pour les vieux navigateurs et le nom exact en UTF-8 (RFC 6266).
  */
 export function attachmentHeader(fileName: string): string {
-  const ascii = fileName.normalize('NFD').replaceAll(/[^\u0020-\u007E]|["\\%]/gu, '_');
+  // Les accents tombent (Hélène → Helene) ; le reste hors ASCII devient « _ ».
+  const ascii = fileName
+    .normalize('NFD')
+    .replaceAll(/\p{M}/gu, '')
+    .replaceAll(/[^\u0020-\u007E]|["\\%]/gu, '_');
 
   return `attachment; filename="${ascii}"; filename*=UTF-8''${encodeRfc5987(fileName)}`;
 }
 
 export function toCvDto(cv: Cv | null | undefined): CvDto {
+  // Comme les autres DTO : une réponse incomplète de profile est une erreur (500).
   if (cv === undefined || cv === null) throw new Error('profile a répondu sans CV.');
+  const parsingStatus = PARSING_STATUS_NAMES.get(cv.parsingStatus);
+  const uploadedAt = toDate(cv.uploadedAt);
+
+  if (parsingStatus === undefined || uploadedAt === undefined) {
+    throw new Error('profile a répondu avec un CV incomplet.');
+  }
 
   return Object.assign(new CvDto(), {
     fileName: cv.fileName,
-    parsingStatus: PARSING_STATUS_NAMES.get(cv.parsingStatus) ?? 'pending',
+    parsingStatus,
     size: cv.size,
-    uploadedAt: (toDate(cv.uploadedAt) ?? new Date(0)).toISOString(),
+    uploadedAt: uploadedAt.toISOString(),
   });
 }
 

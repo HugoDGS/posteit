@@ -12,6 +12,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 import { AppModule } from '../src/app.module.js';
 import { loadConfig } from '../src/config.js';
+import { CV_UPLOADS_IN_FLIGHT, CV_UPLOADS_PER_HOUR } from '../src/profile/cv-upload.interceptor.js';
 import { attachmentHeader } from '../src/profile/cv.dto.js';
 import { setupApp } from '../src/setup.js';
 import { grpcError } from './fake-identity.js';
@@ -33,6 +34,15 @@ const CV_DTO = {
   size: PDF.length,
   uploadedAt: new Date(1_796_980_000_000).toISOString(),
 };
+
+/** Le statut HTTP d'un dépôt de CV par le compte du jeton. */
+function statusOfUpload(server: Server, token: string): Promise<number> {
+  return request(server)
+    .put('/profiles/me/cv')
+    .set('Authorization', `Bearer ${token}`)
+    .attach('cv', PDF, 'cv.pdf')
+    .then((response) => response.status);
+}
 
 describe('/profiles/me/cv (faux profile en gRPC)', () => {
   const profile = new FakeProfile();
@@ -179,7 +189,7 @@ describe('/profiles/me/cv (faux profile en gRPC)', () => {
     expect(Buffer.from(response.body as Buffer).equals(PDF)).toBe(true);
     expect(response.headers).toMatchObject({
       'cache-control': 'private, no-store',
-      'content-disposition': `attachment; filename="Mon CV e_.pdf"; filename*=UTF-8''Mon%20CV%20%C3%A9.pdf`,
+      'content-disposition': `attachment; filename="Mon CV e.pdf"; filename*=UTF-8''Mon%20CV%20%C3%A9.pdf`,
       'content-length': String(PDF.length),
       'content-security-policy': "default-src 'none'; sandbox",
       'content-type': 'application/pdf',
@@ -207,12 +217,72 @@ describe('/profiles/me/cv (faux profile en gRPC)', () => {
     expect(profile.calls).toEqual([]);
   });
 
+  it('limite les dépôts d’un compte à 10 par heure : 429 avec Retry-After', async () => {
+    const token = await signAccessToken(keys, { subject: '6b17d8f55a4f89216edec431' });
+    const put = () =>
+      request(server)
+        .put('/profiles/me/cv')
+        .set('Authorization', `Bearer ${token}`)
+        .attach('cv', PDF, 'cv.pdf');
+
+    profile.handlers['UploadCv'] = () => ({ cv: CV });
+    for (let index = 0; index < CV_UPLOADS_PER_HOUR; index += 1) await put().expect(200);
+
+    const refused = await put().expect(429);
+
+    expect(Number(refused.headers['retry-after'])).toBeGreaterThan(3000);
+    expect(profile.calls).toHaveLength(CV_UPLOADS_PER_HOUR);
+    // Un autre compte n'est pas touché.
+    await upload(PDF).expect(200);
+  });
+
+  it('lit au plus 4 dépôts à la fois : 503 au-delà, puis de nouveau accepté', async () => {
+    const tokens = await Promise.all(
+      Array.from({ length: CV_UPLOADS_IN_FLIGHT + 1 }, (_, index) =>
+        signAccessToken(keys, { subject: `6b17d8f55a4f89216edec44${String(index)}` }),
+      ),
+    );
+    const { promise: blocked, resolve: release } = Promise.withResolvers<boolean>();
+
+    profile.handlers['UploadCv'] = async () => {
+      await blocked;
+
+      return { cv: CV };
+    };
+    const pending = tokens
+      .slice(0, CV_UPLOADS_IN_FLIGHT)
+      .map((token) => statusOfUpload(server, token));
+
+    await expect.poll(() => profile.calls.length).toBe(CV_UPLOADS_IN_FLIGHT);
+    expect(await statusOfUpload(server, tokens.at(-1) ?? '')).toBe(503);
+    release(true);
+    expect(await Promise.all(pending)).toStrictEqual(
+      Array.from({ length: CV_UPLOADS_IN_FLIGHT }, () => 200),
+    );
+    expect(await statusOfUpload(server, tokens.at(-1) ?? '')).toBe(200);
+  });
+
+  it('rend 500 si profile répond avec un CV incomplet', async () => {
+    profile.handlers['GetCv'] = () => ({ cv: { ...CV, uploadedAt: undefined } });
+
+    await request(server)
+      .get('/profiles/me/cv')
+      .set('Authorization', `Bearer ${candidate}`)
+      .expect(500);
+  });
+
   it('refuse sans jeton : 401', async () => {
     await request(server).get('/profiles/me/cv/file').expect(401);
   });
 });
 
 describe('attachmentHeader', () => {
+  it('retire les accents du nom de secours, garde le nom exact en UTF-8', () => {
+    expect(attachmentHeader('Hélène Côté.pdf')).toBe(
+      `attachment; filename="Helene Cote.pdf"; filename*=UTF-8''H%C3%A9l%C3%A8ne%20C%C3%B4t%C3%A9.pdf`,
+    );
+  });
+
   it('neutralise guillemets, barres obliques inverses et retours à la ligne', () => {
     expect(attachmentHeader('a"b\\c\r\nd.pdf')).toBe(
       `attachment; filename="a_b_c__d.pdf"; filename*=UTF-8''a%22b%5Cc%0D%0Ad.pdf`,
