@@ -26,6 +26,11 @@ async function fillValidOffer() {
   await userEvent.type(screen.getByRole('textbox', { name: 'Description' }), 'Missions');
 }
 
+// Remplir tout le formulaire en simulant les frappes prend moins d'une seconde
+// en local, mais a dépassé les 5 s par défaut en CI, où les tests de tous les
+// paquets tournent en même temps.
+const FILL_TIMEOUT_MS = 15_000;
+
 /** Ce que le formulaire envoie après fillValidOffer(). */
 const FILLED_OFFER: NewOffer = {
   contractType: 'cdi',
@@ -85,82 +90,94 @@ describe('OfferForm', () => {
     expect(screen.getByRole('textbox', { name: 'Titre' })).toHaveAttribute('aria-invalid', 'false');
   });
 
-  it('enregistre le brouillon, compétence souhaitée, puis le confirme', async () => {
-    const onSave = vi.fn((offer: NewOffer) => Promise.resolve(savedAs(offer)));
+  it(
+    'enregistre le brouillon, compétence souhaitée, puis le confirme',
+    async () => {
+      const onSave = vi.fn((offer: NewOffer) => Promise.resolve(savedAs(offer)));
 
-    render(
-      <OfferForm canSave onChangeStatus={vi.fn()} onSave={onSave} suggestions={SUGGESTIONS} />,
-    );
+      render(
+        <OfferForm canSave onChangeStatus={vi.fn()} onSave={onSave} suggestions={SUGGESTIONS} />,
+      );
 
-    await fillValidOffer();
-    await userEvent.click(screen.getByRole('button', { name: 'Enregistrer le brouillon' }));
+      await fillValidOffer();
+      await userEvent.click(screen.getByRole('button', { name: 'Enregistrer le brouillon' }));
 
-    expect(onSave).toHaveBeenCalledWith(FILLED_OFFER);
-    expect(
-      await screen.findByText('Brouillon « Développeur·se back-end » enregistré.'),
-    ).toHaveAttribute('role', 'status');
+      expect(onSave).toHaveBeenCalledWith(FILLED_OFFER);
+      expect(
+        await screen.findByText('Brouillon « Développeur·se back-end » enregistré.'),
+      ).toHaveAttribute('role', 'status');
 
-    await userEvent.click(screen.getByRole('button', { name: 'Rédiger une autre offre' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Rédiger une autre offre' }));
 
-    expect(screen.getByRole('textbox', { name: 'Titre' })).toHaveValue('');
-  });
+      expect(screen.getByRole('textbox', { name: 'Titre' })).toHaveValue('');
+    },
+    FILL_TIMEOUT_MS,
+  );
 
-  it('propose de publier le brouillon qu’on vient d’enregistrer', async () => {
-    const onSave = vi.fn((offer: NewOffer) => Promise.resolve(savedAs(offer)));
-    const onChangeStatus = vi.fn((_offerId: string, _status: RecruiterStatus) =>
-      Promise.resolve<ApiResult<Offer>>({
-        data: {
-          ...savedOffer(FILLED_OFFER),
-          expiresAt: new Date(Date.now() + 60 * 24 * 60 * 60 * 1000).toISOString(),
-          status: 'published',
-        },
-        ok: true,
-      }),
-    );
+  it(
+    'propose de publier le brouillon qu’on vient d’enregistrer',
+    async () => {
+      const onSave = vi.fn((offer: NewOffer) => Promise.resolve(savedAs(offer)));
+      const onChangeStatus = vi.fn((_offerId: string, _status: RecruiterStatus) =>
+        Promise.resolve<ApiResult<Offer>>({
+          data: {
+            ...savedOffer(FILLED_OFFER),
+            expiresAt: new Date(Date.now() + 60 * 24 * 60 * 60 * 1000).toISOString(),
+            status: 'published',
+          },
+          ok: true,
+        }),
+      );
 
-    render(
-      <OfferForm
-        canSave
-        onChangeStatus={onChangeStatus}
-        onSave={onSave}
-        suggestions={SUGGESTIONS}
-      />,
-    );
+      render(
+        <OfferForm
+          canSave
+          onChangeStatus={onChangeStatus}
+          onSave={onSave}
+          suggestions={SUGGESTIONS}
+        />,
+      );
 
-    await fillValidOffer();
-    await userEvent.click(screen.getByRole('button', { name: 'Enregistrer le brouillon' }));
-    await userEvent.click(await screen.findByRole('button', { name: 'Publier' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Confirmer' }));
+      await fillValidOffer();
+      await userEvent.click(screen.getByRole('button', { name: 'Enregistrer le brouillon' }));
+      await userEvent.click(await screen.findByRole('button', { name: 'Publier' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Confirmer' }));
 
-    expect(onChangeStatus).toHaveBeenCalledWith('6b17d8f55a4f89216edec41b', 'published');
-    expect(screen.getByText(/^Statut :/)).toHaveTextContent(/Publiée, en ligne jusqu’au/);
-  });
+      expect(onChangeStatus).toHaveBeenCalledWith('6b17d8f55a4f89216edec41b', 'published');
+      expect(screen.getByText(/^Statut :/)).toHaveTextContent(/Publiée, en ligne jusqu’au/);
+    },
+    FILL_TIMEOUT_MS,
+  );
 
-  it('affiche la raison du refus du serveur et garde la saisie', async () => {
-    const onSave = vi.fn(() =>
-      Promise.resolve<ApiResult<Offer>>({
-        error: {
-          kind: 'http',
-          message: 'La description est trop imbriquée pour être nettoyée.',
-          messages: ['La description est trop imbriquée pour être nettoyée.'],
-          status: 400,
-        },
-        ok: false,
-      }),
-    );
+  it(
+    'affiche la raison du refus du serveur et garde la saisie',
+    async () => {
+      const onSave = vi.fn(() =>
+        Promise.resolve<ApiResult<Offer>>({
+          error: {
+            kind: 'http',
+            message: 'La description est trop imbriquée pour être nettoyée.',
+            messages: ['La description est trop imbriquée pour être nettoyée.'],
+            status: 400,
+          },
+          ok: false,
+        }),
+      );
 
-    render(
-      <OfferForm canSave onChangeStatus={vi.fn()} onSave={onSave} suggestions={SUGGESTIONS} />,
-    );
+      render(
+        <OfferForm canSave onChangeStatus={vi.fn()} onSave={onSave} suggestions={SUGGESTIONS} />,
+      );
 
-    await fillValidOffer();
-    await userEvent.click(screen.getByRole('button', { name: 'Enregistrer le brouillon' }));
+      await fillValidOffer();
+      await userEvent.click(screen.getByRole('button', { name: 'Enregistrer le brouillon' }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'La description est trop imbriquée pour être nettoyée.',
-    );
-    expect(screen.getByRole('textbox', { name: 'Titre' })).toHaveValue('Développeur·se back-end');
-  });
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'La description est trop imbriquée pour être nettoyée.',
+      );
+      expect(screen.getByRole('textbox', { name: 'Titre' })).toHaveValue('Développeur·se back-end');
+    },
+    FILL_TIMEOUT_MS,
+  );
 
   it("désactive l'enregistrement quand il n'est pas permis", () => {
     render(
