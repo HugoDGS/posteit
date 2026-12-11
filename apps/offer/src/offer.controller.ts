@@ -1,12 +1,14 @@
 import { Controller } from '@nestjs/common';
 import { GrpcMethod } from '@nestjs/microservices';
 import {
+  type ChangeOfferStatusRequest,
+  type ChangeOfferStatusResponse,
   type CreateOfferRequest,
   type CreateOfferResponse,
   OFFER_SERVICE_NAME,
 } from '@posteit/contracts/offer';
 
-import { parseCreateOfferRequest } from './offers/offer-input.js';
+import { parseChangeOfferStatusRequest, parseCreateOfferRequest } from './offers/offer-input.js';
 import { OffersService } from './offers/offers.service.js';
 
 // Une RPC à la fois, avec @GrpcMethod : le décorateur généré par ts-proto
@@ -16,6 +18,11 @@ import { OffersService } from './offers/offers.service.js';
 @Controller()
 export class OfferController {
   constructor(private readonly offers: OffersService) {}
+
+  @GrpcMethod(OFFER_SERVICE_NAME, 'ChangeOfferStatus')
+  async changeOfferStatus(request: ChangeOfferStatusRequest): Promise<ChangeOfferStatusResponse> {
+    return { offer: await this.offers.changeStatus(parseChangeOfferStatusRequest(request)) };
+  }
 
   @GrpcMethod(OFFER_SERVICE_NAME, 'CreateOffer')
   async createOffer(request: CreateOfferRequest): Promise<CreateOfferResponse> {
