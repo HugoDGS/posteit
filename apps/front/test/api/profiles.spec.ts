@@ -1,7 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { createApiClient } from '../../src/api/client';
-import { getMyProfile, saveMyProfile, searchCommunes } from '../../src/api/profiles';
+import {
+  downloadMyCv,
+  getMyCv,
+  getMyProfile,
+  saveMyProfile,
+  searchCommunes,
+  uploadMyCv,
+} from '../../src/api/profiles';
 
 function client() {
   const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(Response.json([]));
@@ -51,5 +58,23 @@ describe('API des profils', () => {
     expect(fetchMock.mock.lastCall?.[0]).toBe(
       'https://gateway.test/communes?q=l%27ha%C3%BF+%26+co',
     );
+  });
+
+  it('lit, dépose et télécharge le CV du candidat connecté', async () => {
+    const { client: api, fetchMock } = client();
+    const file = new File(['%PDF-1.7'], 'Mon CV.pdf', { type: 'application/pdf' });
+
+    await getMyCv(api, { token: 'jeton' });
+    await uploadMyCv(api, file, { token: 'jeton' });
+    await downloadMyCv(api, { token: 'jeton' });
+
+    const [read, upload, download] = fetchMock.mock.calls;
+    const sent = upload?.[1]?.body;
+
+    expect(read?.[0]).toBe('https://gateway.test/profiles/me/cv');
+    expect(upload?.[0]).toBe('https://gateway.test/profiles/me/cv');
+    expect(upload?.[1]?.method).toBe('PUT');
+    expect(sent instanceof FormData && sent.get('cv')).toMatchObject({ name: 'Mon CV.pdf' });
+    expect(download?.[0]).toBe('https://gateway.test/profiles/me/cv/file');
   });
 });

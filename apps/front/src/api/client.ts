@@ -42,9 +42,11 @@ export type ApiResult<T> =
   { readonly data: T; readonly ok: true } | { readonly error: ApiError; readonly ok: false };
 
 export interface RequestOptions {
-  /** Corps de la requête, envoyé en JSON. */
+  /** Corps de la requête, envoyé en JSON ; un FormData part tel quel, en multipart. */
   readonly body?: unknown;
   readonly method?: 'DELETE' | 'GET' | 'PATCH' | 'POST' | 'PUT';
+  /** `blob` pour un fichier à télécharger ; les erreurs restent lues en JSON. */
+  readonly responseType?: 'blob' | 'json';
   readonly signal?: AbortSignal;
   /** Jeton d'accès reçu à la connexion, envoyé en « Authorization: Bearer … ». */
   readonly token?: string;
@@ -62,17 +64,22 @@ export function createApiClient(options: ApiClientOptions = {}): ApiClient {
   return {
     // T est le type que l'appelant attend : la réponse n'est pas vérifiée (voir ApiClient).
     // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters
-    async request<T>(path: string, { body, method = 'GET', signal, token }: RequestOptions = {}) {
+    async request<T>(
+      path: string,
+      { body, method = 'GET', responseType = 'json', signal, token }: RequestOptions = {},
+    ) {
       const headers = new Headers({ Accept: 'application/json' });
+      // Le navigateur écrit lui-même le Content-Type d'un FormData, avec sa frontière.
+      const isForm = body instanceof FormData;
 
-      if (body !== undefined) headers.set('Content-Type', 'application/json');
+      if (body !== undefined && !isForm) headers.set('Content-Type', 'application/json');
       if (token !== undefined) headers.set('Authorization', `Bearer ${token}`);
 
       let response: Response;
 
       try {
         response = await fetchFunction(`${baseUrl}${path}`, {
-          body: body === undefined ? undefined : JSON.stringify(body),
+          body: body === undefined || isForm ? body : JSON.stringify(body),
           headers,
           method,
           signal,
@@ -88,7 +95,8 @@ export function createApiClient(options: ApiClientOptions = {}): ApiClient {
       let payload: unknown;
 
       try {
-        payload = await readJson(response);
+        payload =
+          responseType === 'blob' && response.ok ? await response.blob() : await readJson(response);
       } catch (error) {
         if (isAbortError(error)) return failure({ kind: 'aborted', message: ABORTED_MESSAGE });
         if (response.ok) {

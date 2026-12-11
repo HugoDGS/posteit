@@ -25,7 +25,10 @@ describe.skipIf(skipWithoutMongo)('démarrage du service (gRPC + Mongo)', () => 
     Logger.overrideLogger(false);
     // Port 0 : le système en choisit un libre.
     app = await createGrpcApp(
-      AppModule.register({ databaseUrl: databaseUrl.href }),
+      AppModule.register({
+        databaseUrl: databaseUrl.href,
+        redisUrl: process.env['REDIS_URL'] ?? 'redis://127.0.0.1:6379',
+      }),
       profileGrpcOptions(),
       '127.0.0.1:0',
     );
