@@ -25,7 +25,8 @@ export interface ProfileHarness {
   database: Connection;
 }
 
-export type ProfileRpc = 'GetProfile' | 'SearchCommunes' | 'UpsertProfile';
+export type ProfileRpc =
+  'DownloadCv' | 'GetCv' | 'GetProfile' | 'SearchCommunes' | 'UploadCv' | 'UpsertProfile';
 
 type Callback = (error: null | ServiceError, response?: unknown) => void;
 type RawClient = Partial<Record<string, (request: unknown, callback: Callback) => void>> & {
@@ -52,10 +53,20 @@ export async function startProfile(): Promise<ProfileHarness> {
 
   const proto = loadPackageDefinition(loadSync(options.protoPath, options.loader)) as unknown as {
     posteit: {
-      profile: { v1: { ProfileService: new (url: string, creds: unknown) => RawClient } };
+      profile: {
+        v1: { ProfileService: new (url: string, creds: unknown, options: object) => RawClient };
+      };
     };
   };
-  const client = new proto.posteit.profile.v1.ProfileService(grpcUrl, credentials.createInsecure());
+  // Les mêmes limites de taille que le client NestJS de la gateway : un CV de 5 Mo passe.
+  const client = new proto.posteit.profile.v1.ProfileService(
+    grpcUrl,
+    credentials.createInsecure(),
+    {
+      'grpc.max_receive_message_length': options.maxReceiveMessageLength,
+      'grpc.max_send_message_length': options.maxSendMessageLength,
+    },
+  );
   const database = app.get<Connection>(getConnectionToken());
 
   return {

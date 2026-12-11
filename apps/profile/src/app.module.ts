@@ -5,6 +5,8 @@ import type { ProfileConfig } from './config.js';
 
 import { CommuneSearch } from './communes/commune-search.js';
 import { COMMUNES, type Communes, loadCommunes } from './communes/communes.js';
+import { CvRecord, CvSchema } from './cvs/cv.schema.js';
+import { CvsService } from './cvs/cvs.service.js';
 import { ProfileController } from './profile.controller.js';
 import { ProfileRecord, ProfileSchema } from './profiles/profile.schema.js';
 import { ProfilesService } from './profiles/profiles.service.js';
@@ -21,12 +23,16 @@ export class AppModule {
       controllers: [ProfileController],
       imports: [
         MongooseModule.forRoot(config.databaseUrl, CONNECTION),
-        MongooseModule.forFeature([{ name: ProfileRecord.name, schema: ProfileSchema }]),
+        MongooseModule.forFeature([
+          { name: ProfileRecord.name, schema: ProfileSchema },
+          { name: CvRecord.name, schema: CvSchema },
+        ]),
       ],
       module: AppModule,
       // Lue une fois au démarrage : une table abîmée arrête profile tout de suite.
       providers: [
         ProfilesService,
+        CvsService,
         { provide: COMMUNES, useFactory: () => loadCommunes() },
         {
           inject: [COMMUNES],
