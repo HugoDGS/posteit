@@ -35,6 +35,14 @@ describe('routes', () => {
     ).toBeInTheDocument();
   });
 
+  it('charge la page du profil à son ouverture', async () => {
+    renderAt('/candidat/profil');
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Mon profil' }, { timeout: 4000 }),
+    ).toBeInTheDocument();
+  });
+
   it('affiche la page 404 pour une adresse inconnue', () => {
     renderAt('/nulle-part');
 
