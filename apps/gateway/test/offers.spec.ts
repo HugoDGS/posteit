@@ -238,6 +238,55 @@ describe('POST /offers (faux offer en gRPC)', () => {
     });
   });
 
+  it.each([
+    ['localisation absente', { location: undefined }, 'La localisation est obligatoire.'],
+    // eslint-disable-next-line unicorn/no-null -- le cas testé : null envoyé en JSON
+    ['localisation nulle', { location: null }, 'La localisation est obligatoire.'],
+    ['localisation en texte', { location: 'Lyon' }, 'La localisation est obligatoire.'],
+    [
+      'coordonnées en texte',
+      { location: { city: 'Lyon', coordinates: 'x' } },
+      'Les coordonnées doivent donner une latitude et une longitude.',
+    ],
+    [
+      'compétence nulle',
+      // eslint-disable-next-line unicorn/no-null -- le cas testé : null envoyé en JSON
+      { skills: [null] },
+      'Chaque compétence a un identifiant, un libellé et une mention obligatoire ou souhaitée.',
+    ],
+  ])('refuse un corps mal formé : %s, 400 et non 500', async (_, change, message) => {
+    const response = await post(recruiter, { ...NEW_OFFER, ...change }).expect(400);
+
+    expect(response.body).toMatchObject({ message: [message] });
+    expect(offer.calls).toEqual([]);
+  });
+
+  it('traite des coordonnées nulles comme absentes', async () => {
+    offer.handlers['CreateOffer'] = createdOffer;
+
+    // eslint-disable-next-line unicorn/no-null -- le cas testé : null envoyé en JSON
+    await post(recruiter, { ...NEW_OFFER, location: { city: 'Lyon', coordinates: null } }).expect(
+      201,
+    );
+
+    const location = offer.calls[0]?.request['location'] as { coordinates?: unknown };
+
+    expect(location.coordinates ?? undefined).toBeUndefined();
+  });
+
+  it('ne répète pas un même message', async () => {
+    const skills = [
+      { id: 'typescript', label: '', mandatory: true },
+      { id: 'nestjs', label: '', mandatory: false },
+    ];
+
+    const response = await post(recruiter, { ...NEW_OFFER, skills }).expect(400);
+
+    expect(response.body).toMatchObject({
+      message: ['Le libellé d’une compétence doit faire de 1 à 100 caractères.'],
+    });
+  });
+
   it('rend la raison d’un refus d’offer : 400', async () => {
     offer.handlers['CreateOffer'] = () => {
       throw grpcError(

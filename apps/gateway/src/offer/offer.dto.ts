@@ -11,6 +11,7 @@ import {
   IsIn,
   IsInt,
   IsNumber,
+  IsObject,
   IsOptional,
   IsString,
   Length,
@@ -74,10 +75,12 @@ export class LocationDto {
     description: 'Facultatives : sans elles, le matching compare les communes seulement.',
     type: CoordinatesDto,
   })
+  // @IsOptional() laisse aussi passer null : il est traité comme une absence.
+  @IsObject({ message: 'Les coordonnées doivent donner une latitude et une longitude.' })
   @IsOptional()
   @Type(() => CoordinatesDto)
   @ValidateNested()
-  coordinates?: CoordinatesDto;
+  coordinates?: CoordinatesDto | null;
 }
 
 export class OfferSkillDto {
@@ -115,6 +118,7 @@ export class CreateOfferDto {
   description!: string;
 
   @ApiProperty({ type: LocationDto })
+  @IsObject({ message: 'La localisation est obligatoire.' })
   @Type(() => LocationDto)
   @ValidateNested()
   location!: LocationDto;
@@ -129,6 +133,11 @@ export class CreateOfferDto {
   @ArrayMaxSize(30, { message: 'Une offre demande de 1 à 30 compétences.' })
   @ArrayMinSize(1, { message: 'Une offre demande de 1 à 30 compétences.' })
   @IsArray({ message: 'Une offre demande de 1 à 30 compétences.' })
+  @IsObject({
+    each: true,
+    message:
+      'Chaque compétence a un identifiant, un libellé et une mention obligatoire ou souhaitée.',
+  })
   @Type(() => OfferSkillDto)
   @ValidateNested({ each: true })
   skills!: OfferSkillDto[];
@@ -210,10 +219,9 @@ export function toCreateOfferRequest(
     description: body.description,
     location: {
       city,
-      coordinates:
-        coordinates === undefined
-          ? undefined
-          : { latitude: coordinates.latitude, longitude: coordinates.longitude },
+      coordinates: coordinates
+        ? { latitude: coordinates.latitude, longitude: coordinates.longitude }
+        : undefined,
       inseeCode: '',
     },
     minExperienceYears: body.minExperienceYears,
