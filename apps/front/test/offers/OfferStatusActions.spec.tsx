@@ -122,4 +122,37 @@ describe('OfferStatusActions', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('ne peut plus être marquée pourvue');
     expect(screen.getByRole('status')).toHaveTextContent(/^Statut : Publiée/);
   });
+
+  it('ramène le focus sur le statut après « Confirmer », puis après « Annuler »', async () => {
+    const onChangeStatus = vi.fn<Change>().mockResolvedValue({ data: published(), ok: true });
+
+    render(<OfferStatusActions offer={DRAFT} onChangeStatus={onChangeStatus} />);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Publier' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Confirmer' }));
+
+    expect(screen.getByRole('status')).toHaveFocus();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Marquer pourvue' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Annuler' }));
+
+    expect(screen.getByRole('status')).toHaveFocus();
+  });
+
+  it('désactive « Confirmer » et « Annuler » pendant l’envoi', async () => {
+    const sending = Promise.withResolvers<ApiResult<Offer>>();
+    const onChangeStatus = vi.fn<Change>(() => sending.promise);
+
+    render(<OfferStatusActions offer={DRAFT} onChangeStatus={onChangeStatus} />);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Publier' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Confirmer' }));
+
+    expect(screen.getByRole('button', { name: 'Envoi…' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Annuler' })).toBeDisabled();
+
+    sending.resolve({ data: published(), ok: true });
+
+    expect(await screen.findByRole('button', { name: 'Marquer pourvue' })).toBeEnabled();
+  });
 });

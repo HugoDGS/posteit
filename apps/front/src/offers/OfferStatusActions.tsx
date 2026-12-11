@@ -45,11 +45,22 @@ export function OfferStatusActions({ offer, onChangeStatus }: Readonly<OfferStat
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const confirmButton = useRef<HTMLButtonElement>(null);
+  const statusLine = useRef<HTMLParagraphElement>(null);
+  const wasConfirming = useRef(false);
   const action = availableAction(current);
 
-  // La confirmation prend le focus : au clavier, Entrée confirme, Tab mène à Annuler.
+  // La confirmation prend le focus : au clavier, Entrée confirme, Tab mène à
+  // Annuler. Quand elle se ferme, ses boutons disparaissent : le focus revient
+  // sur le statut, que le lecteur d'écran lit, à jour, au lieu de retomber en
+  // haut de la page.
   useEffect(() => {
-    if (pending !== undefined) confirmButton.current?.focus();
+    if (pending !== undefined) {
+      wasConfirming.current = true;
+      confirmButton.current?.focus();
+    } else if (wasConfirming.current) {
+      wasConfirming.current = false;
+      statusLine.current?.focus();
+    }
   }, [pending]);
 
   async function confirm() {
@@ -69,7 +80,7 @@ export function OfferStatusActions({ offer, onChangeStatus }: Readonly<OfferStat
 
   return (
     <div className={styles['actions']}>
-      <p className={styles['status']} role="status">
+      <p className={styles['status']} ref={statusLine} role="status" tabIndex={-1}>
         Statut : <strong>{statusText(current)}</strong>
       </p>
       {pending === undefined ? (
