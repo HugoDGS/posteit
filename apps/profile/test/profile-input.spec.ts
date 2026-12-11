@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { type Communes } from '../src/communes/communes.js';
 import {
   parseGetProfileRequest,
+  parseSearchCommunesRequest,
   parseUpsertProfileRequest,
 } from '../src/profiles/profile-input.js';
 
@@ -205,5 +206,24 @@ describe('parseUpsertProfileRequest', () => {
 
   it('refuse un identifiant d’utilisateur invalide', () => {
     expectInvalid({ userId: 'ada' }, /identifiant/);
+  });
+});
+
+describe('parseSearchCommunesRequest', () => {
+  it('garde la recherche sans espaces autour, et la limite', () => {
+    expect(parseSearchCommunesRequest({ limit: 5, query: ' ly ' })).toEqual({
+      limit: 5,
+      query: 'ly',
+    });
+  });
+
+  it.each(['', ' l ', 'é'.repeat(101)])('refuse la recherche %j', (query) => {
+    expect(messageOf(() => parseSearchCommunesRequest({ limit: 0, query }))).toMatch(/de 2 à 100/);
+  });
+
+  it.each([-1, 1.5, Number.NaN])('refuse la limite %s', (limit) => {
+    expect(messageOf(() => parseSearchCommunesRequest({ limit, query: 'lyon' }))).toMatch(
+      /positif/,
+    );
   });
 });

@@ -3,6 +3,7 @@ import { toDate } from '@posteit/contracts';
 import { ContractType, WorkMode } from '@posteit/contracts/common';
 import {
   type GetProfileResponse,
+  type SearchCommunesResponse,
   type UpsertProfileRequest,
   type UpsertProfileResponse,
 } from '@posteit/contracts/profile';
@@ -116,6 +117,14 @@ describe.skipIf(skipWithoutMongo)(
 
       expect(await codeOf(upsert({ location, userId }))).toBe(status.INVALID_ARGUMENT);
       expect(await codeOf(get(userId))).toBe(status.NOT_FOUND);
+    });
+
+    it('cherche les communes par début de nom', async () => {
+      const response = await profile.call<SearchCommunesResponse>('SearchCommunes', {
+        query: 'lyo',
+      });
+
+      expect(response.communes[0]).toEqual({ department: '69', inseeCode: '69123', name: 'Lyon' });
     });
 
     it('refuse un identifiant qui n’est pas un ObjectId', async () => {

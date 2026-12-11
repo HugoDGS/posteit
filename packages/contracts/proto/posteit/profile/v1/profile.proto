@@ -41,6 +41,15 @@ service ProfileService {
   // est rendu dans son état au moment où sa page est lue.
   // Erreur : INVALID_ARGUMENT (page_token invalide ou expiré).
   rpc ListProfiles(ListProfilesRequest) returns (ListProfilesResponse);
+
+  // Communes de la table dont le nom commence par query, pour la liste où le
+  // candidat choisit sa ville. La comparaison ignore accents, casse, tirets
+  // et apostrophes : « saint e » trouve Saint-Étienne. Une query qui est un
+  // code INSEE de la table rend cette commune.
+  // Ordre : noms les plus courts d'abord (le nom exact en tête), puis alphabétique.
+  // Erreur : INVALID_ARGUMENT (query de moins de 2 ou plus de 100
+  // caractères, limit négative).
+  rpc SearchCommunes(SearchCommunesRequest) returns (SearchCommunesResponse);
 }
 
 message Profile {
@@ -106,4 +115,23 @@ message ListProfilesResponse {
   repeated Profile profiles = 1;
   // Vide quand il n'y a plus de page.
   string next_page_token = 2;
+}
+
+message SearchCommunesRequest {
+  string query = 1;
+  // De 1 à 20. 0 : 10 par défaut. Au-delà de 20 : ramené à 20.
+  int32 limit = 2;
+}
+
+message Commune {
+  string insee_code = 1;
+  // Nom officiel.
+  string name = 2;
+  // Département, tiré du code INSEE (69, 2A, 974…) : il distingue les
+  // homonymes dans la liste.
+  string department = 3;
+}
+
+message SearchCommunesResponse {
+  repeated Commune communes = 1;
 }
