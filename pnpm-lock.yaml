@@ -746,6 +746,9 @@ importers:
       bullmq:
         specifier: 'catalog:'
         version: 6.7.10(ioredis@6.1.0(supports-color@7.2.0))
+      ioredis:
+        specifier: 'catalog:'
+        version: 6.1.0(supports-color@7.2.0)
       mongoose:
         specifier: 'catalog:'
         version: 9.13.1
