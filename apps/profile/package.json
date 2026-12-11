@@ -21,6 +21,7 @@
     "@posteit/contracts": "workspace:*",
     "@posteit/utils": "workspace:*",
     "bullmq": "catalog:",
+    "ioredis": "catalog:",
     "mongoose": "catalog:",
     "reflect-metadata": "catalog:",
     "rxjs": "catalog:"
