@@ -8,6 +8,9 @@ export interface AuthLimits {
   registerPerIp: number;
 }
 
+/** Adresse d'offer en local, comme OFFER_GRPC_URL dans .env.example. */
+export const DEFAULT_OFFER_GRPC_URL = '127.0.0.1:50052';
+
 export const DEFAULT_AUTH_LIMITS: AuthLimits = {
   loginPerAccount: 5,
   loginPerIp: 20,
@@ -24,6 +27,8 @@ export interface GatewayConfig {
   identityGrpcUrl: string;
   /** Clé publique Ed25519 des jetons d'accès, créée par `pnpm keys:jwt`. */
   jwtPublicKeyFile: string;
+  /** Adresse gRPC d'offer, au format hôte:port de @grpc/grpc-js. */
+  offerGrpcUrl: string;
   port: number;
   /**
    * Nombre de proxys de confiance devant la gateway (réglage « trust proxy »
@@ -76,6 +81,7 @@ export function loadConfig(env: NodeJS.ProcessEnv): GatewayConfig {
     host: env['GATEWAY_HOST'] ?? '127.0.0.1',
     identityGrpcUrl: parseGrpcUrl('IDENTITY_GRPC_URL', env['IDENTITY_GRPC_URL'], '127.0.0.1:50051'),
     jwtPublicKeyFile: parseKeyFile(env['JWT_PUBLIC_KEY_FILE']),
+    offerGrpcUrl: parseGrpcUrl('OFFER_GRPC_URL', env['OFFER_GRPC_URL'], DEFAULT_OFFER_GRPC_URL),
     port: parsePort(env['GATEWAY_PORT']),
     trustProxy: parseTrustProxy(env['TRUST_PROXY']),
   };

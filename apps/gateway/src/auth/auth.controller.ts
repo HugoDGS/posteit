@@ -20,7 +20,8 @@ import {
 } from '@nestjs/swagger';
 import { type IdentityServiceClient } from '@posteit/contracts/identity';
 
-import { call, IDENTITY } from '../identity/identity.client.js';
+import { call } from '../grpc/call.js';
+import { IDENTITY } from '../identity/identity.client.js';
 import { AuthThrottlerGuard, LoginThrottle, RegisterThrottle } from './auth-throttle.js';
 import { LoginDto, LoginResponseDto, RegisterDto, toRole, toUserDto, UserDto } from './auth.dto.js';
 import { Public } from './jwt-auth.guard.js';
