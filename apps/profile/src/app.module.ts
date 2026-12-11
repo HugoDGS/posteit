@@ -3,7 +3,8 @@ import { MongooseModule } from '@nestjs/mongoose';
 
 import type { ProfileConfig } from './config.js';
 
-import { COMMUNES, loadCommunes } from './communes/communes.js';
+import { CommuneSearch } from './communes/commune-search.js';
+import { COMMUNES, type Communes, loadCommunes } from './communes/communes.js';
 import { ProfileController } from './profile.controller.js';
 import { ProfileRecord, ProfileSchema } from './profiles/profile.schema.js';
 import { ProfilesService } from './profiles/profiles.service.js';
@@ -24,7 +25,15 @@ export class AppModule {
       ],
       module: AppModule,
       // Lue une fois au démarrage : une table abîmée arrête profile tout de suite.
-      providers: [ProfilesService, { provide: COMMUNES, useFactory: () => loadCommunes() }],
+      providers: [
+        ProfilesService,
+        { provide: COMMUNES, useFactory: () => loadCommunes() },
+        {
+          inject: [COMMUNES],
+          provide: CommuneSearch,
+          useFactory: (communes: Communes) => new CommuneSearch(communes),
+        },
+      ],
     };
   }
 }

@@ -1,5 +1,9 @@
 import { ContractType, type Coordinates, type Skill, WorkMode } from '@posteit/contracts/common';
-import { type GetProfileRequest, type UpsertProfileRequest } from '@posteit/contracts/profile';
+import {
+  type GetProfileRequest,
+  type SearchCommunesRequest,
+  type UpsertProfileRequest,
+} from '@posteit/contracts/profile';
 import { GrpcStatus, rpcError } from '@posteit/utils';
 
 import { type Communes } from '../communes/communes.js';
@@ -17,6 +21,8 @@ export interface ProfileInput {
 const SKILLS_MAX = 50;
 const EXPERIENCE_MAX = 50;
 const OBJECT_ID = /^[\da-f]{24}$/i;
+const QUERY_MIN = 2;
+const QUERY_MAX = 100;
 
 const WORK_MODES: ReadonlySet<number> = new Set([
   WorkMode.WORK_MODE_HYBRID,
@@ -32,6 +38,25 @@ const CONTRACT_TYPES: ReadonlySet<number> = new Set([
 
 export function parseGetProfileRequest(request: GetProfileRequest): string {
   return parseUserId(request.userId);
+}
+
+/** Limites de SearchCommunesRequest : query de 2 à 100 caractères, limit positive ou nulle. */
+export function parseSearchCommunesRequest(request: SearchCommunesRequest): {
+  limit: number;
+  query: string;
+} {
+  const query = request.query.trim();
+  // eslint-disable-next-line @typescript-eslint/no-misused-spread -- on compte des points de code
+  const length = [...query].length;
+
+  if (length < QUERY_MIN || length > QUERY_MAX) {
+    invalid(`La recherche doit faire de ${QUERY_MIN} à ${QUERY_MAX} caractères.`);
+  }
+  if (!Number.isInteger(request.limit) || request.limit < 0) {
+    invalid('Le nombre de communes demandé doit être positif.');
+  }
+
+  return { limit: request.limit, query };
 }
 
 /**
