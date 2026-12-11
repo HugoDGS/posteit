@@ -25,7 +25,7 @@ export interface ProfileHarness {
   database: Connection;
 }
 
-export type ProfileRpc = 'GetProfile' | 'UpsertProfile';
+export type ProfileRpc = 'GetProfile' | 'SearchCommunes' | 'UpsertProfile';
 
 type Callback = (error: null | ServiceError, response?: unknown) => void;
 type RawClient = Partial<Record<string, (request: unknown, callback: Callback) => void>> & {
