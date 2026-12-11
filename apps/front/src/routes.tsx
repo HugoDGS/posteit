@@ -25,6 +25,15 @@ export const routes: RouteObject[] = [
         },
         path: 'recrutement/offres/nouvelle',
       },
+      {
+        // Chargée à l'ouverture, comme la rédaction d'une offre (React Aria).
+        lazy: async () => {
+          const { ProfilePage } = await import('./pages/ProfilePage');
+
+          return { Component: ProfilePage };
+        },
+        path: 'candidat/profil',
+      },
       { element: <NotFoundPage />, path: '*' },
     ],
     element: <Layout />,
