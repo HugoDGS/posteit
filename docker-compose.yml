@@ -110,6 +110,31 @@ services:
     x-podman.uidmaps: ['0:1:1000', '1000:0:1', '1001:1001:64535']
     x-podman.gidmaps: ['0:1:1000', '1000:0:1', '1001:1001:64535']
 
+  offer:
+    profiles: [apps]
+    build:
+      context: .
+      dockerfile: apps/offer/Dockerfile
+    image: localhost/posteit-offer:dev
+    restart: unless-stopped
+    environment:
+      OFFER_DB_URL: mongodb://offer-db:27017/offer
+      OFFER_GRPC_URL: 0.0.0.0:50052
+    # Aucun port publié : seule la gateway l'appelle, sur le réseau du compose.
+    depends_on:
+      offer-db:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, node, dist/healthcheck.js]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    mem_limit: 256m
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+
   gateway:
     profiles: [apps]
     build:
@@ -122,6 +147,7 @@ services:
       GATEWAY_PORT: '3000'
       FRONT_ORIGIN: ${FRONT_ORIGIN:-http://127.0.0.1:5173}
       IDENTITY_GRPC_URL: identity:50051
+      OFFER_GRPC_URL: offer:50052
       JWT_PUBLIC_KEY_FILE: /run/secrets/jwt-public-key
       # Podman rootless ne garde pas l'adresse source : la gateway voit tous les
       # clients avec l'IP de son propre conteneur. Ici, les plafonds « par IP »
@@ -136,6 +162,8 @@ services:
     secrets: [jwt-public-key]
     depends_on:
       identity:
+        condition: service_healthy
+      offer:
         condition: service_healthy
     healthcheck:
       test: [CMD, node, dist/healthcheck.js]
