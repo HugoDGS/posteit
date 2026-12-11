@@ -14,6 +14,16 @@ export const protobufPackage = "posteit.profile.v1";
 
 export const protobufFileName = "posteit/profile/v1/profile.proto";
 
+/** Analyse du CV par le job-runner (extraction des compétences). */
+export enum CvParsingStatus {
+  CV_PARSING_STATUS_UNSPECIFIED = 0,
+  /** CV_PARSING_STATUS_PENDING - En queue cv-parsing, pas encore analysé. */
+  CV_PARSING_STATUS_PENDING = 1,
+  CV_PARSING_STATUS_DONE = 2,
+  CV_PARSING_STATUS_FAILED = 3,
+  UNRECOGNIZED = -1,
+}
+
 export interface Profile {
   /**
    * Identifiant de l'utilisateur dans identity (ObjectId en chaîne).
@@ -116,6 +126,50 @@ export interface SearchCommunesResponse {
   communes: Commune[];
 }
 
+export interface Cv {
+  /** Nom du fichier tel que déposé, nettoyé : il sert au téléchargement. */
+  fileName: string;
+  /** Taille en octets, 5 Mo (5 242 880) au plus. */
+  size: number;
+  uploadedAt: Timestamp | undefined;
+  parsingStatus: CvParsingStatus;
+}
+
+/**
+ * Limites, sinon INVALID_ARGUMENT : user_id est un ObjectId ; content n'est
+ * pas vide, fait 5 Mo au plus et commence par la signature d'un PDF (%PDF-) :
+ * le type est vérifié sur les octets, jamais sur le nom ; file_name de 255
+ * caractères au plus (vide : « cv.pdf »).
+ * Le message dépasse la limite gRPC par défaut de 4 Mo : profileGrpcOptions()
+ * la relève pour le client et le serveur.
+ */
+export interface UploadCvRequest {
+  userId: string;
+  fileName: string;
+  content: Uint8Array;
+}
+
+export interface UploadCvResponse {
+  cv: Cv | undefined;
+}
+
+export interface GetCvRequest {
+  userId: string;
+}
+
+export interface GetCvResponse {
+  cv: Cv | undefined;
+}
+
+export interface DownloadCvRequest {
+  userId: string;
+}
+
+export interface DownloadCvResponse {
+  cv: Cv | undefined;
+  content: Uint8Array;
+}
+
 export const POSTEIT_PROFILE_V1_PACKAGE_NAME = "posteit.profile.v1";
 
 export interface ProfileServiceClient {
@@ -158,6 +212,30 @@ export interface ProfileServiceClient {
    */
 
   searchCommunes(request: SearchCommunesRequest): Observable<SearchCommunesResponse>;
+
+  /**
+   * Enregistre le CV du candidat (stocké dans GridFS) et met son analyse en
+   * queue cv-parsing. Un nouveau dépôt remplace l'ancien CV.
+   * Erreur : INVALID_ARGUMENT, voir les limites sur UploadCvRequest.
+   */
+
+  uploadCv(request: UploadCvRequest): Observable<UploadCvResponse>;
+
+  /**
+   * Description du CV, sans son contenu : pour savoir s'il y en a un.
+   * Erreurs : INVALID_ARGUMENT (user_id), NOT_FOUND (aucun CV déposé).
+   */
+
+  getCv(request: GetCvRequest): Observable<GetCvResponse>;
+
+  /**
+   * Le CV et son contenu, pour le téléchargement. Le service ne contrôle pas
+   * qui le demande : la gateway ne le sert qu'au candidat lui-même (et, avec
+   * les candidatures, aux recruteurs des offres où il a postulé).
+   * Erreurs : INVALID_ARGUMENT (user_id), NOT_FOUND (aucun CV déposé).
+   */
+
+  downloadCv(request: DownloadCvRequest): Observable<DownloadCvResponse>;
 }
 
 export interface ProfileServiceController {
@@ -208,11 +286,45 @@ export interface ProfileServiceController {
   searchCommunes(
     request: SearchCommunesRequest,
   ): Promise<SearchCommunesResponse> | Observable<SearchCommunesResponse> | SearchCommunesResponse;
+
+  /**
+   * Enregistre le CV du candidat (stocké dans GridFS) et met son analyse en
+   * queue cv-parsing. Un nouveau dépôt remplace l'ancien CV.
+   * Erreur : INVALID_ARGUMENT, voir les limites sur UploadCvRequest.
+   */
+
+  uploadCv(request: UploadCvRequest): Promise<UploadCvResponse> | Observable<UploadCvResponse> | UploadCvResponse;
+
+  /**
+   * Description du CV, sans son contenu : pour savoir s'il y en a un.
+   * Erreurs : INVALID_ARGUMENT (user_id), NOT_FOUND (aucun CV déposé).
+   */
+
+  getCv(request: GetCvRequest): Promise<GetCvResponse> | Observable<GetCvResponse> | GetCvResponse;
+
+  /**
+   * Le CV et son contenu, pour le téléchargement. Le service ne contrôle pas
+   * qui le demande : la gateway ne le sert qu'au candidat lui-même (et, avec
+   * les candidatures, aux recruteurs des offres où il a postulé).
+   * Erreurs : INVALID_ARGUMENT (user_id), NOT_FOUND (aucun CV déposé).
+   */
+
+  downloadCv(
+    request: DownloadCvRequest,
+  ): Promise<DownloadCvResponse> | Observable<DownloadCvResponse> | DownloadCvResponse;
 }
 
 export function ProfileServiceControllerMethods() {
   return function (constructor: Function) {
-    const grpcMethods: string[] = ["getProfile", "upsertProfile", "listProfiles", "searchCommunes"];
+    const grpcMethods: string[] = [
+      "getProfile",
+      "upsertProfile",
+      "listProfiles",
+      "searchCommunes",
+      "uploadCv",
+      "getCv",
+      "downloadCv",
+    ];
     for (const method of grpcMethods) {
       const descriptor: any = Reflect.getOwnPropertyDescriptor(constructor.prototype, method);
       GrpcMethod("ProfileService", method)(constructor.prototype[method], method, descriptor);

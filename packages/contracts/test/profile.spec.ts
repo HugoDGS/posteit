@@ -2,14 +2,23 @@ import { loadSync } from '@grpc/proto-loader';
 import { describe, expect, it } from 'vitest';
 
 import { ContractType, WorkMode } from '../src/common.js';
-import { type ListProfilesResponse, profileGrpcOptions } from '../src/profile.js';
+import {
+  CV_MAX_BYTES,
+  CvParsingStatus,
+  type DownloadCvResponse,
+  type ListProfilesResponse,
+  PROFILE_MAX_MESSAGE_BYTES,
+  profileGrpcOptions,
+} from '../src/profile.js';
 import { toDate, toTimestamp } from '../src/timestamp.js';
 
 /**
- * Sérialise puis désérialise une réponse ListProfiles comme le font un
- * serveur et un client NestJS : proto-loader avec les options du package.
+ * Sérialise puis désérialise une réponse comme le font un serveur et un
+ * client NestJS : proto-loader avec les options du package.
  */
-function roundTrip(response: ListProfilesResponse): ListProfilesResponse {
+function roundTrip(response: ListProfilesResponse): ListProfilesResponse;
+function roundTrip(response: DownloadCvResponse, rpc: 'DownloadCv'): DownloadCvResponse;
+function roundTrip(response: object, rpc = 'ListProfiles'): object {
   const { loader, protoPath } = profileGrpcOptions();
   const definition = loadSync(protoPath, loader);
   const service = definition['posteit.profile.v1.ProfileService'];
@@ -19,15 +28,15 @@ function roundTrip(response: ListProfilesResponse): ListProfilesResponse {
     throw new Error('ProfileService introuvable');
   }
 
-  const method = service['ListProfiles'];
+  const method = service[rpc];
 
   if (method === undefined) {
-    throw new Error('ProfileService.ListProfiles introuvable');
+    throw new Error(`ProfileService.${rpc} introuvable`);
   }
 
   // proto-loader rend un simple `object` : le test vérifie justement que
   // l'objet reçu a la forme du type généré.
-  return method.responseDeserialize(method.responseSerialize(response)) as ListProfilesResponse;
+  return method.responseDeserialize(method.responseSerialize(response));
 }
 
 const updatedAt = new Date('2026-12-07T09:00:00.123Z');
@@ -91,6 +100,30 @@ describe('ListProfiles, aller-retour avec les options du loader', () => {
     expect(roundTrip({ nextPageToken: '', profiles: [] })).toStrictEqual({
       nextPageToken: '',
       profiles: [],
+    });
+  });
+});
+
+describe('DownloadCv, aller-retour avec les options du loader', () => {
+  it('rend un CV de 5 Mo octet pour octet, avec sa description', () => {
+    const content = new Uint8Array(CV_MAX_BYTES).fill(0x25);
+    const cv = {
+      fileName: 'cv.pdf',
+      parsingStatus: CvParsingStatus.CV_PARSING_STATUS_PENDING,
+      size: CV_MAX_BYTES,
+      uploadedAt: toTimestamp(updatedAt),
+    };
+    const received = roundTrip({ content, cv }, 'DownloadCv');
+
+    expect(received.cv).toStrictEqual(cv);
+    expect(Buffer.from(received.content).equals(content)).toBe(true);
+  });
+
+  it('relève la limite gRPC des messages au-delà d’un CV de 5 Mo, dans les deux sens', () => {
+    expect(PROFILE_MAX_MESSAGE_BYTES).toBeGreaterThan(CV_MAX_BYTES);
+    expect(profileGrpcOptions()).toMatchObject({
+      maxReceiveMessageLength: PROFILE_MAX_MESSAGE_BYTES,
+      maxSendMessageLength: PROFILE_MAX_MESSAGE_BYTES,
     });
   });
 });
