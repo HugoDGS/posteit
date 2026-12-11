@@ -60,7 +60,7 @@ flowchart TB
     matching -.-> matchingdb
     profile -- "cv-parsing" --> redis
     redis -- "queues" --> runner
-    runner -. "gRPC" .-> profile & matching
+    runner -. "gRPC" .-> profile & offer & matching
     runner -. "mails" .-> smtp
     gateway -. "compteurs partagés, pub/sub" .-> redis
 
@@ -72,7 +72,7 @@ Traits pleins : en place. Pointillés : prévu, avec le matching (`v0.2`) et les
 - **Le front ne parle qu'à la gateway**, seul point d'entrée de l'API, documenté en Swagger. Elle vérifie le jeton et le rôle, puis appelle les services en gRPC.
 - **Chaque service possède sa base** MongoDB. Aucun service ne lit la base d'un autre : le job-runner lui-même passe par leurs RPC.
 - **Les contrats gRPC sont versionnés** dans `packages/contracts`. La CI refuse un changement cassant et un code généré qui n'est pas à jour.
-- **Le travail lent passe par des queues** : analyse des CV (`cv-parsing`, déjà alimentée par profile), matching, notifications, maintenance. Chaque instance du job-runner choisit ses queues par variable d'environnement.
+- **Le travail lent passe par des queues** : analyse des CV (`cv-parsing`, déjà alimentée par profile), matching, notifications, maintenance (passer en `EXPIRED` les offres échues). Chaque instance du job-runner choisit ses queues par variable d'environnement.
 - **Le score est déterministe.** Une fonction pure le calcule : il est testable, explicable, et un texte caché dans un CV ne peut pas le modifier.
 
 ## Stack
