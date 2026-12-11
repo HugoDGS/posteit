@@ -14,7 +14,7 @@ import { grpcError } from './fake-identity.js';
 
 type Handler = (request: Record<string, unknown>) => object | Promise<object>;
 
-const METHODS = ['GetProfile', 'ListProfiles', 'UpsertProfile'];
+const METHODS = ['GetProfile', 'ListProfiles', 'SearchCommunes', 'UpsertProfile'];
 
 /**
  * Faux service profile, sur le vrai .proto, comme FakeIdentity : chaque test
