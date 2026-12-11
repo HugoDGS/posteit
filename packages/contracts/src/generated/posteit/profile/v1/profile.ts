@@ -53,8 +53,9 @@ export interface GetProfileResponse {
  * Limites, sinon INVALID_ARGUMENT : user_id est un ObjectId ; 50 compétences
  * au plus, chacune avec un id non vide et un libellé de 100 caractères au
  * plus ; experience_years de 0 à 50 ;
- * location présente ; coordonnées dans leurs bornes ; aucune valeur
- * UNSPECIFIED dans work_modes ni contract_types. Les doublons sont ignorés.
+ * location présente, avec un insee_code de la table des communes ; aucune
+ * valeur UNSPECIFIED dans work_modes ni contract_types. Les doublons sont
+ * ignorés.
  */
 export interface UpsertProfileRequest {
   userId: string;
@@ -62,9 +63,8 @@ export interface UpsertProfileRequest {
   experienceYears: number;
   /**
    * La ville est choisie dans le jeu de données local des communes (aucune
-   * API de géolocalisation externe). insee_code est vide tant que la table
-   * des communes n'est pas livrée (#92). Ensuite, UpsertProfile l'exige,
-   * vérifie qu'il existe dans la table, et écrit lui-même city et
+   * API de géolocalisation externe). UpsertProfile exige insee_code, vérifie
+   * qu'il existe dans la table (apps/profile/data), et écrit lui-même city et
    * coordinates depuis la table : ceux reçus sont ignorés.
    */
   location: Location | undefined;

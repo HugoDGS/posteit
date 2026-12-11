@@ -4,6 +4,7 @@ import { type UpsertProfileRequest } from '@posteit/contracts/profile';
 import { GrpcStatus } from '@posteit/utils';
 import { describe, expect, it } from 'vitest';
 
+import { type Communes } from '../src/communes/communes.js';
 import {
   parseGetProfileRequest,
   parseUpsertProfileRequest,
@@ -13,10 +14,19 @@ import {
 const UNKNOWN_ENUM_VALUE = 42 as never;
 const USER_ID = '6b17c03737b37677c98a8425';
 
+const LYON = { coordinates: { latitude: 45.758, longitude: 4.8351 }, name: 'Lyon' };
+// Deux homonymes de départements différents, et une commune corse.
+const communes: Communes = new Map([
+  ['2A004', { coordinates: { latitude: 41.91935, longitude: 8.73912 }, name: 'Ajaccio' }],
+  ['69123', LYON],
+  ['93066', { coordinates: { latitude: 48.93616, longitude: 2.3584 }, name: 'Saint-Denis' }],
+  ['97411', { coordinates: { latitude: -20.87941, longitude: 55.44784 }, name: 'Saint-Denis' }],
+]);
+
 const valid: UpsertProfileRequest = {
   contractTypes: [ContractType.CONTRACT_TYPE_CDI],
   experienceYears: 3,
-  location: { city: ' Lyon ', coordinates: { latitude: 45.76, longitude: 4.84 }, inseeCode: '' },
+  location: { city: 'Lyon', coordinates: undefined, inseeCode: '69123' },
   skills: [{ id: 'typescript', label: 'TypeScript' }],
   userId: USER_ID,
   workModes: [WorkMode.WORK_MODE_HYBRID],
@@ -26,7 +36,7 @@ function expectInvalid(
   request: Partial<UpsertProfileRequest> | Record<string, unknown>,
   message: RegExp,
 ): void {
-  expect(messageOf(() => parseUpsertProfileRequest({ ...valid, ...request }))).toMatch(message);
+  expect(messageOf(() => parse({ ...valid, ...request }))).toMatch(message);
 }
 
 function messageOf(action: () => unknown): string {
@@ -47,6 +57,13 @@ function messageOf(action: () => unknown): string {
   throw new Error('aucune erreur levée');
 }
 
+/** Valide avec la table de test ; la localisation reçue n'a pas besoin de coordonnées. */
+function parse(
+  request: Partial<UpsertProfileRequest>,
+): ReturnType<typeof parseUpsertProfileRequest> {
+  return parseUpsertProfileRequest(request as UpsertProfileRequest, communes);
+}
+
 /** `count` compétences distinctes. */
 function skills(count: number): UpsertProfileRequest['skills'] {
   return Array.from({ length: count }, (_, index) => ({ id: `s${index}`, label: `S${index}` }));
@@ -63,11 +80,11 @@ describe('parseGetProfileRequest', () => {
 });
 
 describe('parseUpsertProfileRequest', () => {
-  it('normalise la ville et garde le reste', () => {
-    expect(parseUpsertProfileRequest(valid)).toEqual({
+  it('prend la commune dans la table et garde le reste', () => {
+    expect(parse(valid)).toEqual({
       contractTypes: [ContractType.CONTRACT_TYPE_CDI],
       experienceYears: 3,
-      location: { city: 'Lyon', coordinates: { latitude: 45.76, longitude: 4.84 } },
+      location: { city: 'Lyon', coordinates: LYON.coordinates, inseeCode: '69123' },
       skills: [{ id: 'typescript', label: 'TypeScript' }],
       userId: USER_ID,
       workModes: [WorkMode.WORK_MODE_HYBRID],
@@ -75,23 +92,15 @@ describe('parseUpsertProfileRequest', () => {
   });
 
   it('accepte des listes vides, sans préférence ni compétence', () => {
-    expect(
-      parseUpsertProfileRequest({ ...valid, contractTypes: [], skills: [], workModes: [] }),
-    ).toMatchObject({ contractTypes: [], skills: [], workModes: [] });
-  });
-
-  it('accepte une localisation sans coordonnées, qu’elles soient absentes ou nulles', () => {
-    // proto-loader rend null pour un message absent : c'est ce cas qu'on teste.
-    // eslint-disable-next-line unicorn/no-null -- voir ci-dessus
-    for (const coordinates of [undefined, null]) {
-      const location = { city: 'Lyon', coordinates } as UpsertProfileRequest['location'];
-
-      expect(parseUpsertProfileRequest({ ...valid, location }).location).toEqual({ city: 'Lyon' });
-    }
+    expect(parse({ ...valid, contractTypes: [], skills: [], workModes: [] })).toMatchObject({
+      contractTypes: [],
+      skills: [],
+      workModes: [],
+    });
   });
 
   it('ignore les doublons, en gardant le premier', () => {
-    const result = parseUpsertProfileRequest({
+    const result = parse({
       ...valid,
       contractTypes: [ContractType.CONTRACT_TYPE_CDI, ContractType.CONTRACT_TYPE_CDI],
       skills: [
@@ -109,10 +118,8 @@ describe('parseUpsertProfileRequest', () => {
   });
 
   it('accepte 50 compétences et en refuse 51, doublons comptés une fois', () => {
-    expect(parseUpsertProfileRequest({ ...valid, skills: skills(50) }).skills).toHaveLength(50);
-    expect(
-      parseUpsertProfileRequest({ ...valid, skills: [...skills(50), ...skills(50)] }).skills,
-    ).toHaveLength(50);
+    expect(parse({ ...valid, skills: skills(50) }).skills).toHaveLength(50);
+    expect(parse({ ...valid, skills: [...skills(50), ...skills(50)] }).skills).toHaveLength(50);
     expectInvalid({ skills: skills(51) }, /au plus 50 compétences/);
   });
 
@@ -121,8 +128,8 @@ describe('parseUpsertProfileRequest', () => {
   });
 
   it('accepte une expérience de 0 à 50 ans', () => {
-    expect(parseUpsertProfileRequest({ ...valid, experienceYears: 0 }).experienceYears).toBe(0);
-    expect(parseUpsertProfileRequest({ ...valid, experienceYears: 50 }).experienceYears).toBe(50);
+    expect(parse({ ...valid, experienceYears: 0 }).experienceYears).toBe(0);
+    expect(parse({ ...valid, experienceYears: 50 }).experienceYears).toBe(50);
   });
 
   it.each([-1, 51, 2.5, Number.NaN])('refuse une expérience de %s ans', (experienceYears) => {
@@ -135,45 +142,52 @@ describe('parseUpsertProfileRequest', () => {
     expectInvalid({ location }, /localisation est obligatoire/);
   });
 
-  it.each(['', ' '.repeat(3), 'é'.repeat(101), 'Lyon\nParis', 'Ly\u0000on'])(
-    'refuse la ville %j',
-    (city) => {
-      expectInvalid({ location: { city, coordinates: undefined } }, /ville/);
+  it('écrit le nom et les coordonnées de la table, pas ceux reçus', () => {
+    const location = {
+      city: 'Paris',
+      coordinates: { latitude: 0, longitude: 0 },
+      inseeCode: ' 69123 ',
+    };
+
+    expect(parse({ ...valid, location }).location).toEqual({
+      city: 'Lyon',
+      coordinates: LYON.coordinates,
+      inseeCode: '69123',
+    });
+  });
+
+  it('accepte un code corse en minuscules', () => {
+    expect(
+      parse({ ...valid, location: { city: '', coordinates: undefined, inseeCode: '2a004' } })
+        .location,
+    ).toMatchObject({
+      city: 'Ajaccio',
+      inseeCode: '2A004',
+    });
+  });
+
+  it('garde distinctes deux communes homonymes', () => {
+    const [north, reunion] = ['93066', '97411'].map(
+      (inseeCode) =>
+        parse({ ...valid, location: { city: 'Saint-Denis', coordinates: undefined, inseeCode } })
+          .location,
+    );
+
+    expect(north).toMatchObject({ city: 'Saint-Denis', inseeCode: '93066' });
+    expect(reunion).toMatchObject({ city: 'Saint-Denis', inseeCode: '97411' });
+    expect(north?.coordinates).not.toEqual(reunion?.coordinates);
+  });
+
+  // 75108 : un arrondissement de Paris, hors de la table (décision de #92).
+  it.each(['', ' '.repeat(3), '00000', '75108', 'Lyon', '69123x'])(
+    'refuse le code INSEE %j',
+    (inseeCode) => {
+      expectInvalid(
+        { location: { city: 'Lyon', coordinates: undefined, inseeCode } },
+        /Commune inconnue/,
+      );
     },
   );
-
-  it('accepte une ville de 100 caractères', () => {
-    const city = 'é'.repeat(100);
-
-    expect(
-      parseUpsertProfileRequest({
-        ...valid,
-        location: { city, coordinates: undefined, inseeCode: '' },
-      }).location,
-    ).toEqual({ city });
-  });
-
-  it.each([
-    [{ latitude: 90.1, longitude: 0 }, /latitude/],
-    [{ latitude: -90.1, longitude: 0 }, /latitude/],
-    [{ latitude: Number.NaN, longitude: 0 }, /latitude/],
-    [{ latitude: 0, longitude: 180.1 }, /longitude/],
-    [{ latitude: 0, longitude: -180.1 }, /longitude/],
-    [{ latitude: 0, longitude: Number.POSITIVE_INFINITY }, /longitude/],
-  ])('refuse les coordonnées %j', (coordinates, message) => {
-    expectInvalid({ location: { city: 'Lyon', coordinates } }, message);
-  });
-
-  it('accepte les coordonnées aux bornes', () => {
-    const coordinates = { latitude: -90, longitude: 180 };
-
-    expect(
-      parseUpsertProfileRequest({
-        ...valid,
-        location: { city: 'Lyon', coordinates, inseeCode: '' },
-      }).location,
-    ).toEqual({ city: 'Lyon', coordinates });
-  });
 
   it.each([WorkMode.WORK_MODE_UNSPECIFIED, WorkMode.UNRECOGNIZED, UNKNOWN_ENUM_VALUE])(
     'refuse le mode de travail %s',

@@ -2,11 +2,13 @@ import { ContractType, type Coordinates, type Skill, WorkMode } from '@posteit/c
 import { type GetProfileRequest, type UpsertProfileRequest } from '@posteit/contracts/profile';
 import { GrpcStatus, rpcError } from '@posteit/utils';
 
+import { type Communes } from '../communes/communes.js';
+
 /** Profil validé, prêt à être enregistré : doublons retirés, textes normalisés. */
 export interface ProfileInput {
   contractTypes: ContractType[];
   experienceYears: number;
-  location: { city: string; coordinates?: Coordinates };
+  location: { city: string; coordinates: Coordinates; inseeCode: string };
   skills: Skill[];
   userId: string;
   workModes: WorkMode[];
@@ -14,10 +16,7 @@ export interface ProfileInput {
 
 const SKILLS_MAX = 50;
 const EXPERIENCE_MAX = 50;
-const CITY_MAX = 100;
 const OBJECT_ID = /^[\da-f]{24}$/i;
-// Retours à la ligne, tabulations… : une ville n'en contient pas.
-const CONTROL_CHARACTER = /\p{Cc}/u;
 
 const WORK_MODES: ReadonlySet<number> = new Set([
   WorkMode.WORK_MODE_HYBRID,
@@ -36,11 +35,14 @@ export function parseGetProfileRequest(request: GetProfileRequest): string {
 }
 
 /**
- * Applique les limites de UpsertProfileRequest (profile.proto). La ville n'est
- * vérifiée qu'en longueur : sa présence dans la table des communes arrive
- * avec #92.
+ * Applique les limites de UpsertProfileRequest (profile.proto). La commune est
+ * celle du code INSEE reçu, cherchée dans la table : son nom et ses
+ * coordonnées viennent de la table, ceux reçus sont ignorés.
  */
-export function parseUpsertProfileRequest(request: UpsertProfileRequest): ProfileInput {
+export function parseUpsertProfileRequest(
+  request: UpsertProfileRequest,
+  communes: Communes,
+): ProfileInput {
   const userId = parseUserId(request.userId);
   const skills = parseSkills(request.skills);
   const { experienceYears } = request;
@@ -60,7 +62,7 @@ export function parseUpsertProfileRequest(request: UpsertProfileRequest): Profil
       'Type de contrat invalide.',
     ),
     experienceYears,
-    location: parseLocation(request.location),
+    location: parseLocation(request.location, communes),
     skills,
     userId,
     workModes: parseEnumList(request.workModes, WORK_MODES, 'Mode de travail invalide.'),
@@ -69,27 +71,6 @@ export function parseUpsertProfileRequest(request: UpsertProfileRequest): Profil
 
 function invalid(message: string): never {
   throw rpcError(GrpcStatus.INVALID_ARGUMENT, message);
-}
-
-/** Longueur en caractères (points de code), pas en unités UTF-16. */
-function length(text: string): number {
-  // eslint-disable-next-line @typescript-eslint/no-misused-spread -- on compte bien des points de code, comme les limites du contrat
-  return [...text].length;
-}
-
-function parseCoordinates(coordinates: Coordinates | null | undefined): Coordinates | undefined {
-  // proto-loader rend null pour un message absent, ts-proto le type undefined.
-  if (coordinates === undefined || coordinates === null) return undefined;
-  const { latitude, longitude } = coordinates;
-
-  if (!Number.isFinite(latitude) || Math.abs(latitude) > 90) {
-    invalid('La latitude doit être comprise entre -90 et 90.');
-  }
-  if (!Number.isFinite(longitude) || Math.abs(longitude) > 180) {
-    invalid('La longitude doit être comprise entre -180 et 180.');
-  }
-
-  return { latitude, longitude };
 }
 
 /** Une liste de valeurs d'enum, sans UNSPECIFIED ni valeur inconnue, doublons retirés. */
@@ -105,17 +86,18 @@ function parseEnumList<T extends number>(
 
 function parseLocation(
   location: null | UpsertProfileRequest['location'],
+  communes: Communes,
 ): ProfileInput['location'] {
   if (location === undefined || location === null) invalid('La localisation est obligatoire.');
-  const city = location.city.trim();
+  // Les codes corses s'écrivent en majuscules dans la table : 2A004.
+  const inseeCode = location.inseeCode.trim().toUpperCase();
+  const commune = communes.get(inseeCode);
 
-  if (length(city) < 1 || length(city) > CITY_MAX || CONTROL_CHARACTER.test(city)) {
-    invalid(`La ville doit faire de 1 à ${CITY_MAX} caractères.`);
+  if (commune === undefined) {
+    invalid('Commune inconnue : choisissez-la dans la liste des communes.');
   }
 
-  const coordinates = parseCoordinates(location.coordinates);
-
-  return coordinates === undefined ? { city } : { city, coordinates };
+  return { city: commune.name, coordinates: { ...commune.coordinates }, inseeCode };
 }
 
 /** Compétences avec un id non vide ; un doublon d'id est ignoré, le premier est gardé. */
