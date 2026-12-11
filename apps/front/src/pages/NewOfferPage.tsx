@@ -1,5 +1,5 @@
 import { api } from '../api/client';
-import { createOffer } from '../api/offers';
+import { changeOfferStatus, createOffer } from '../api/offers';
 import { useAccessToken } from '../auth/access-token';
 import { OfferForm } from '../offers/OfferForm';
 import { SKILL_SUGGESTIONS } from '../offers/skill-suggestions';
@@ -22,6 +22,9 @@ export function NewOfferPage() {
       )}
       <OfferForm
         canSave={token !== undefined}
+        onChangeStatus={(offerId, status) =>
+          changeOfferStatus(api, offerId, status, { token: token ?? '' })
+        }
         onSave={(offer) => createOffer(api, offer, { token: token ?? '' })}
         suggestions={SKILL_SUGGESTIONS}
       />

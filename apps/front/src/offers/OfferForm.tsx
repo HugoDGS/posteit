@@ -1,7 +1,7 @@
 import { type SubmitEvent, useState } from 'react';
 
 import type { ApiResult } from '../api/client';
-import type { NewOffer, Offer } from '../api/offers';
+import type { NewOffer, Offer, RecruiterStatus } from '../api/offers';
 import type { SkillOption } from './SkillsPicker';
 
 import { Button } from '../components/Button';
@@ -21,11 +21,14 @@ import {
   WORK_MODE_LABELS,
 } from './offer-form';
 import styles from './OfferForm.module.css';
+import { OfferStatusActions } from './OfferStatusActions';
 import { SkillsPicker } from './SkillsPicker';
 
 export interface OfferFormProps {
   /** `false` désactive l'enregistrement, par exemple sans connexion. */
   readonly canSave: boolean;
+  /** Publie l'offre enregistrée, puis la marque pourvue (#61). */
+  readonly onChangeStatus: (offerId: string, status: RecruiterStatus) => Promise<ApiResult<Offer>>;
   readonly onSave: (offer: NewOffer) => Promise<ApiResult<Offer>>;
   readonly suggestions: readonly SkillOption[];
 }
@@ -50,7 +53,12 @@ const WORK_MODE_OPTIONS = Object.entries(WORK_MODE_LABELS).map(([value, label]) 
  * Une fois le brouillon enregistré, le formulaire laisse place à la
  * confirmation : renvoyer la même saisie créerait un second brouillon.
  */
-export function OfferForm({ canSave, onSave, suggestions }: Readonly<OfferFormProps>) {
+export function OfferForm({
+  canSave,
+  onChangeStatus,
+  onSave,
+  suggestions,
+}: Readonly<OfferFormProps>) {
   const [draft, setDraft] = useState<OfferDraft>(EMPTY_DRAFT);
   const [errors, setErrors] = useState<OfferDraftErrors>({});
   const [state, setState] = useState<SaveState>({ kind: 'editing' });
@@ -95,8 +103,12 @@ export function OfferForm({ canSave, onSave, suggestions }: Readonly<OfferFormPr
 
   if (state.kind === 'saved') {
     return (
-      <div className={styles['saved']} role="status">
-        <p>Brouillon « {state.offer.title} » enregistré.</p>
+      <div className={styles['saved']}>
+        <p role="status">Brouillon « {state.offer.title} » enregistré.</p>
+        <OfferStatusActions
+          offer={state.offer}
+          onChangeStatus={(status) => onChangeStatus(state.offer.id, status)}
+        />
         <Button onClick={restart} variant="secondary">
           Rédiger une autre offre
         </Button>
