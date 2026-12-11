@@ -1,8 +1,21 @@
 import { ContractType, type Coordinates, WorkMode } from '@posteit/contracts/common';
-import { type CreateOfferRequest, type OfferSkill } from '@posteit/contracts/offer';
+import {
+  type ChangeOfferStatusRequest,
+  type CreateOfferRequest,
+  type OfferSkill,
+  OfferStatus,
+} from '@posteit/contracts/offer';
 import { GrpcStatus, rpcError } from '@posteit/utils';
 
 import { cleanMarkdown, MarkdownCleaningError } from './markdown.js';
+
+/** Demande de changement de statut validée : le statut voulu est un de ceux permis au recruteur. */
+export interface ChangeOfferStatusInput {
+  companyId: string;
+  offerId: string;
+  status: RecruiterStatus;
+  userId: string;
+}
 
 /** Offre validée, prête à être enregistrée en brouillon : textes normalisés, description nettoyée. */
 export interface CreateOfferInput {
@@ -16,6 +29,9 @@ export interface CreateOfferInput {
   title: string;
   workMode: WorkMode;
 }
+
+/** Les seuls statuts qu'un recruteur peut poser : publier, puis marquer pourvue. */
+export type RecruiterStatus = OfferStatus.OFFER_STATUS_FILLED | OfferStatus.OFFER_STATUS_PUBLISHED;
 
 const TITLE_MAX = 120;
 const DESCRIPTION_MAX = 10_000;
@@ -34,11 +50,44 @@ const CONTRACT_TYPES: ReadonlySet<number> = new Set([
   ContractType.CONTRACT_TYPE_CDI,
   ContractType.CONTRACT_TYPE_INTERNSHIP,
 ]);
+// Statuts réels que seuls le job d'expiration et l'admin plateforme posent.
+const OTHER_STATUSES: ReadonlySet<number> = new Set([
+  OfferStatus.OFFER_STATUS_DRAFT,
+  OfferStatus.OFFER_STATUS_EXPIRED,
+  OfferStatus.OFFER_STATUS_SUSPENDED,
+]);
 const WORK_MODES: ReadonlySet<number> = new Set([
   WorkMode.WORK_MODE_HYBRID,
   WorkMode.WORK_MODE_ON_SITE,
   WorkMode.WORK_MODE_REMOTE,
 ]);
+
+/**
+ * Applique les limites de ChangeOfferStatusRequest. Un statut UNSPECIFIED ou
+ * inconnu est invalide ; brouillon, expirée ou suspendue sont des statuts
+ * réels, mais le recruteur ne peut pas les poser : la transition est refusée,
+ * sans regarder l'offre, donc sans rien en dire.
+ */
+export function parseChangeOfferStatusRequest(
+  request: ChangeOfferStatusRequest,
+): ChangeOfferStatusInput {
+  const offerId = parseObjectId(request.offerId, "L'identifiant de l'offre est invalide.");
+  const companyId = parseObjectId(request.companyId, "L'identifiant de l'entreprise est invalide.");
+  const userId = parseObjectId(request.userId, "L'identifiant de l'utilisateur est invalide.");
+  const { status } = request;
+
+  if (status === OfferStatus.OFFER_STATUS_PUBLISHED || status === OfferStatus.OFFER_STATUS_FILLED) {
+    return { companyId, offerId, status, userId };
+  }
+  if (OTHER_STATUSES.has(status)) {
+    throw rpcError(
+      GrpcStatus.FAILED_PRECONDITION,
+      'Un recruteur peut seulement publier une offre, puis la marquer pourvue.',
+    );
+  }
+
+  return invalid('Statut demandé invalide.');
+}
 
 /**
  * Applique les limites de CreateOfferRequest (offer.proto). La ville n'est
