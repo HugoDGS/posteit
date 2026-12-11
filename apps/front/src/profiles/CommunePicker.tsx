@@ -87,7 +87,7 @@ export function CommunePicker({ error, onChange, search, value }: Readonly<Commu
       <Input className={styles['input']} placeholder="Tapez le début du nom…" />
       <Text className={styles['hint']} slot="description">
         {value === undefined
-          ? 'Choisissez votre commune dans la liste.'
+          ? 'Tapez le début du nom, puis choisissez dans la liste.'
           : `Commune choisie : ${value.name} (${value.department}).`}
       </Text>
       <FieldError className={styles['error']}>{message}</FieldError>
