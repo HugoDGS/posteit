@@ -1,9 +1,18 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 import { api } from '../api/client';
-import { getMyProfile, type Profile, saveMyProfile, searchCommunes } from '../api/profiles';
+import {
+  downloadMyCv,
+  getMyCv,
+  getMyProfile,
+  type Profile,
+  saveMyProfile,
+  searchCommunes,
+  uploadMyCv,
+} from '../api/profiles';
 import { useAccessToken } from '../auth/access-token';
 import { ErrorMessage } from '../components/ErrorMessage';
+import { CvSection } from '../profiles/CvSection';
 import { ProfileForm } from '../profiles/ProfileForm';
 
 type Loading =
@@ -11,10 +20,15 @@ type Loading =
   | { readonly kind: 'loaded'; readonly profile: Profile | undefined }
   | { readonly kind: 'loading' };
 
-/** Le profil du candidat connecté, créé au premier enregistrement. */
+/** Le profil du candidat connecté, créé au premier enregistrement, et son CV. */
 export function ProfilePage() {
   const token = useAccessToken();
   const [loading, setLoading] = useState<Loading>({ kind: 'loading' });
+  // Stable tant que le jeton ne change pas : CvSection recharge le CV quand il change.
+  const loadCv = useCallback(
+    (signal: AbortSignal) => getMyCv(api, { signal, token: token ?? '' }),
+    [token],
+  );
 
   useEffect(() => {
     if (token === undefined) return;
@@ -52,6 +66,11 @@ export function ProfilePage() {
               searchCommunes={(query, signal) => searchCommunes(api, query, { signal, token })}
             />
           )}
+          <CvSection
+            download={() => downloadMyCv(api, { token })}
+            load={loadCv}
+            upload={(file) => uploadMyCv(api, file, { token })}
+          />
         </>
       )}
     </>
