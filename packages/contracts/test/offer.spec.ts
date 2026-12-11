@@ -2,7 +2,12 @@ import { loadSync } from '@grpc/proto-loader';
 import { describe, expect, it } from 'vitest';
 
 import { ContractType, WorkMode } from '../src/common.js';
-import { type ListCompanyOffersResponse, offerGrpcOptions, OfferStatus } from '../src/offer.js';
+import {
+  type ExpireOffersResponse,
+  type ListCompanyOffersResponse,
+  offerGrpcOptions,
+  OfferStatus,
+} from '../src/offer.js';
 import { toDate, toTimestamp } from '../src/timestamp.js';
 
 /**
@@ -119,5 +124,34 @@ describe('ListCompanyOffers, aller-retour avec les options du loader', () => {
       nextPageToken: '',
       offers: [],
     });
+  });
+});
+
+/** La méthode ExpireOffers telle que le loader la décrit, pour ses allers-retours. */
+function expireOffers() {
+  const { loader, protoPath } = offerGrpcOptions();
+  const service = loadSync(protoPath, loader)['posteit.offer.v1.OfferService'];
+
+  if (service === undefined || 'format' in service || service['ExpireOffers'] === undefined) {
+    throw new Error('OfferService.ExpireOffers introuvable');
+  }
+
+  return service['ExpireOffers'];
+}
+
+describe('ExpireOffers, aller-retour avec les options du loader', () => {
+  it('accepte une requête vide', () => {
+    const method = expireOffers();
+
+    expect(method.requestDeserialize(method.requestSerialize({}))).toStrictEqual({});
+  });
+
+  it('rend le nombre d’offres expirées, 0 par défaut', () => {
+    const method = expireOffers();
+    const roundTripped = (response: Partial<ExpireOffersResponse>) =>
+      method.responseDeserialize(method.responseSerialize(response)) as ExpireOffersResponse;
+
+    expect(roundTripped({ expiredCount: 3 })).toStrictEqual({ expiredCount: 3 });
+    expect(roundTripped({})).toStrictEqual({ expiredCount: 0 });
   });
 });

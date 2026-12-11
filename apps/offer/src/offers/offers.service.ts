@@ -74,6 +74,21 @@ export class OffersService {
 
     return toOffer(record);
   }
+
+  /**
+   * ExpireOffers : les offres publiées dont expiresAt est passée (<= maintenant,
+   * la frontière de changeStatus) passent en EXPIRED, en une seule écriture.
+   * updated_at bouge avec elles. Rejouée, ou appelée par plusieurs instances à
+   * la fois, chaque offre n'est expirée qu'une fois : le compte le dit.
+   */
+  async expireLapsed(): Promise<number> {
+    const { modifiedCount } = await this.offers.updateMany(
+      { expiresAt: { $lte: new Date() }, status: OfferStatus.OFFER_STATUS_PUBLISHED },
+      { $set: { status: OfferStatus.OFFER_STATUS_EXPIRED } },
+    );
+
+    return modifiedCount;
+  }
 }
 
 export function toOffer(record: HydratedDocument<OfferRecord>): Offer {

@@ -179,6 +179,15 @@ export interface ChangeOfferStatusResponse {
   offer: Offer | undefined;
 }
 
+/** Vide : des champs pourront s'ajouter sans casser le contrat. */
+export interface ExpireOffersRequest {
+}
+
+export interface ExpireOffersResponse {
+  /** Nombre d'offres passées en EXPIRED par cet appel. */
+  expiredCount: number;
+}
+
 export const POSTEIT_OFFER_V1_PACKAGE_NAME = "posteit.offer.v1";
 
 export interface OfferServiceClient {
@@ -234,6 +243,18 @@ export interface OfferServiceClient {
    */
 
   changeOfferStatus(request: ChangeOfferStatusRequest): Observable<ChangeOfferStatusResponse>;
+
+  /**
+   * Interne : appelée par le job-runner (job planifié expire-offers de la
+   * queue maintenance), jamais exposée par la gateway. Passe en EXPIRED les
+   * offres PUBLISHED dont expires_at <= maintenant, selon l'horloge d'offer :
+   * la même frontière que ChangeOfferStatus, pour qui une offre dont
+   * expires_at > maintenant est encore en ligne. updated_at bouge avec le
+   * statut. Rejouée, elle ne change rien de plus : plusieurs instances peuvent
+   * l'appeler sans risque.
+   */
+
+  expireOffers(request: ExpireOffersRequest): Observable<ExpireOffersResponse>;
 }
 
 export interface OfferServiceController {
@@ -297,6 +318,20 @@ export interface OfferServiceController {
   changeOfferStatus(
     request: ChangeOfferStatusRequest,
   ): Promise<ChangeOfferStatusResponse> | Observable<ChangeOfferStatusResponse> | ChangeOfferStatusResponse;
+
+  /**
+   * Interne : appelée par le job-runner (job planifié expire-offers de la
+   * queue maintenance), jamais exposée par la gateway. Passe en EXPIRED les
+   * offres PUBLISHED dont expires_at <= maintenant, selon l'horloge d'offer :
+   * la même frontière que ChangeOfferStatus, pour qui une offre dont
+   * expires_at > maintenant est encore en ligne. updated_at bouge avec le
+   * statut. Rejouée, elle ne change rien de plus : plusieurs instances peuvent
+   * l'appeler sans risque.
+   */
+
+  expireOffers(
+    request: ExpireOffersRequest,
+  ): Promise<ExpireOffersResponse> | Observable<ExpireOffersResponse> | ExpireOffersResponse;
 }
 
 export function OfferServiceControllerMethods() {
@@ -307,6 +342,7 @@ export function OfferServiceControllerMethods() {
       "listPublishedOffers",
       "listCompanyOffers",
       "changeOfferStatus",
+      "expireOffers",
     ];
     for (const method of grpcMethods) {
       const descriptor: any = Reflect.getOwnPropertyDescriptor(constructor.prototype, method);
