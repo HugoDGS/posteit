@@ -1,6 +1,24 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { cleanMarkdown, MarkdownCleaningError } from '../src/offers/markdown.js';
+
+/**
+ * Le travail fait pour nettoyer `tags` balises <script> jamais fermées, compté
+ * en appels à RegExp.prototype.test : chaque recherche de la balise fermante
+ * en fait un par balise lue. Un compte, et non une durée : il ne dépend ni de
+ * la machine ni des autres tests lancés en parallèle.
+ */
+function regexTestsWhileCleaning(tags: number): number {
+  const test = vi.spyOn(RegExp.prototype, 'test');
+
+  try {
+    cleanMarkdown(`x ${'<script>'.repeat(tags)}`);
+
+    return test.mock.calls.length;
+  } finally {
+    test.mockRestore();
+  }
+}
 
 describe('cleanMarkdown', () => {
   describe('garde le Markdown au caractère près', () => {
@@ -57,15 +75,12 @@ describe('cleanMarkdown', () => {
       expect(cleanMarkdown('aaa <script>let a = 0; bbb\n\nSuite')).toBe('aaa \n\nSuite');
     });
 
-    // Mesuré : environ 110 ms, et 3,6 s si la visite ne saute plus le contenu
-    // coupé (chaque balise relirait toute la suite). Le seuil laisse de la
-    // marge à une machine chargée ou à la couverture de code.
+    // Mesuré : deux fois plus de travail pour deux fois plus de balises
+    // (rapport 2,00) ; quatre fois plus (3,94) si la visite ne saute plus le
+    // contenu coupé, en temps quadratique. Un temps mesuré échouait en CI, où
+    // les tests de tous les paquets tournent en même temps.
     it('nettoie en temps linéaire des milliers de <script> jamais fermés', () => {
-      const started = performance.now();
-
-      cleanMarkdown(`x ${'<script>'.repeat(20_000)}`);
-
-      expect(performance.now() - started).toBeLessThan(2000);
+      expect(regexTestsWhileCleaning(2000) / regexTestsWhileCleaning(1000)).toBeLessThan(3);
     });
 
     it('retire les commentaires HTML', () => {
