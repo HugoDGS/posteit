@@ -55,9 +55,9 @@ export class OfferSkillRecord {
 }
 
 /**
- * Une offre, dans la collection offers de la base offer. Aucun index
- * secondaire pour l'instant : CreateOffer n'en lit aucun. Ceux des listes
- * arrivent avec les RPC qui s'en servent (#62, #65).
+ * Une offre, dans la collection offers de la base offer. Chaque index arrive
+ * avec la RPC qui s'en sert : { status, expiresAt } pour ExpireOffers ; ceux
+ * des listes avec #62 et #65.
  */
 @Schema({ collection: 'offers', timestamps: true, versionKey: false })
 export class OfferRecord {
@@ -106,3 +106,8 @@ export class OfferRecord {
 }
 
 export const OfferSchema = SchemaFactory.createForClass(OfferRecord);
+
+// ExpireOffers : les offres publiées dont expiresAt est passée. L'ordre des
+// clés compte pour Mongo : l'égalité (status) avant l'intervalle (expiresAt).
+// eslint-disable-next-line perfectionist/sort-objects -- voir ci-dessus
+OfferSchema.index({ status: 1, expiresAt: 1 });

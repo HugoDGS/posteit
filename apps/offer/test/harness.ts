@@ -25,7 +25,12 @@ export interface OfferHarness {
 }
 
 export type OfferRpc =
-  'ChangeOfferStatus' | 'CreateOffer' | 'GetOffer' | 'ListCompanyOffers' | 'ListPublishedOffers';
+  | 'ChangeOfferStatus'
+  | 'CreateOffer'
+  | 'ExpireOffers'
+  | 'GetOffer'
+  | 'ListCompanyOffers'
+  | 'ListPublishedOffers';
 
 type Callback = (error: null | ServiceError, response?: unknown) => void;
 type RawClient = Record<string, (request: unknown, callback: Callback) => void> & {
