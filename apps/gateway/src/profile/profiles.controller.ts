@@ -1,5 +1,6 @@
-import { Controller, Get, Inject } from '@nestjs/common';
+import { Body, Controller, Get, Inject, Put } from '@nestjs/common';
 import {
+  ApiBadRequestResponse,
   ApiGatewayTimeoutResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
@@ -10,7 +11,12 @@ import { type ProfileServiceClient } from '@posteit/contracts/profile';
 import { type AuthUser, CurrentUser, Roles } from '../auth/jwt-auth.guard.js';
 import { call } from '../grpc/call.js';
 import { PROFILE } from './profile.client.js';
-import { ProfileDto, toProfileDto } from './profile.dto.js';
+import {
+  ProfileDto,
+  toProfileDto,
+  toUpsertProfileRequest,
+  UpsertProfileDto,
+} from './profile.dto.js';
 
 /**
  * Le profil du candidat connecté. L'identifiant vient du jeton, jamais de
@@ -29,6 +35,23 @@ export class ProfilesController {
   @Get('me')
   async getMine(@CurrentUser() user: AuthUser): Promise<ProfileDto> {
     const { profile } = await call(this.profiles.getProfile({ userId: user.id }));
+
+    return toProfileDto(profile);
+  }
+
+  /** Crée le profil ou le remplace entièrement : un champ omis est refusé, une liste vide le vide. */
+  @ApiBadRequestResponse({
+    description: 'Champ manquant, invalide ou inconnu, ou commune inconnue.',
+  })
+  @ApiOkResponse({ type: ProfileDto })
+  @Put('me')
+  async saveMine(
+    @CurrentUser() user: AuthUser,
+    @Body() body: UpsertProfileDto,
+  ): Promise<ProfileDto> {
+    const { profile } = await call(
+      this.profiles.upsertProfile(toUpsertProfileRequest(body, user.id)),
+    );
 
     return toProfileDto(profile);
   }
