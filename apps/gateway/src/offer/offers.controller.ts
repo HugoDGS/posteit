@@ -2,6 +2,7 @@ import { Body, Controller, ForbiddenException, Inject, Param, Patch, Post } from
 import {
   ApiBadRequestResponse,
   ApiCreatedResponse,
+  ApiForbiddenResponse,
   ApiGatewayTimeoutResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
@@ -24,6 +25,14 @@ import {
 /** Message d'un recruteur sans entreprise : compte créé avant que l'inscription en crée une. */
 export const NO_COMPANY_MESSAGE = 'Votre compte recruteur n’est rattaché à aucune entreprise.';
 
+/**
+ * Les 403 propres aux routes des offres, dans Swagger. @Roles() documente déjà
+ * celui du rôle : Swagger met les deux descriptions bout à bout.
+ */
+export const FORBIDDEN_CREATE = 'Aussi pour un recruteur rattaché à aucune entreprise.';
+export const FORBIDDEN_CHANGE_STATUS =
+  'Aussi pour un recruteur rattaché à aucune entreprise, ou pour l’offre publiée d’une autre entreprise.';
+
 @ApiGatewayTimeoutResponse({ description: 'offer ne répond pas à temps.' })
 @ApiTags('offres')
 @Controller('offers')
@@ -37,6 +46,7 @@ export class OffersController {
   @ApiBadRequestResponse({
     description: 'Statut inconnu, identifiant invalide, ou transition interdite (avec sa raison).',
   })
+  @ApiForbiddenResponse({ description: FORBIDDEN_CHANGE_STATUS })
   @ApiNotFoundResponse({ description: 'Offre inconnue, ou invisible pour cette entreprise.' })
   @ApiOkResponse({ type: OfferDto })
   @Patch(':id/status')
@@ -63,6 +73,7 @@ export class OffersController {
    */
   @ApiBadRequestResponse({ description: 'Champ manquant, invalide, trop long ou inconnu.' })
   @ApiCreatedResponse({ type: OfferDto })
+  @ApiForbiddenResponse({ description: FORBIDDEN_CREATE })
   @Post()
   @Roles('recruiter')
   async create(@CurrentUser() user: AuthUser, @Body() body: CreateOfferDto): Promise<OfferDto> {
