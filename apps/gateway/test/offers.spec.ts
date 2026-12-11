@@ -39,6 +39,10 @@ const NEW_OFFER = {
 const CREATED_AT = { nanos: 0, seconds: 1_796_900_000 };
 const CREATED_AT_ISO = new Date(CREATED_AT.seconds * 1000).toISOString();
 
+const OFFER_ID = '6b17d8f55a4f89216edec421';
+const PUBLISHED_AT = { nanos: 0, seconds: CREATED_AT.seconds + 3600 };
+const EXPIRES_AT = { nanos: 0, seconds: PUBLISHED_AT.seconds + 60 * 24 * 3600 };
+
 /** L'offre que rend offer pour NEW_OFFER, en brouillon. */
 function createdOffer(request: Record<string, unknown>): object {
   return {
@@ -60,7 +64,34 @@ function createdOffer(request: Record<string, unknown>): object {
   };
 }
 
-describe('POST /offers (faux offer en gRPC)', () => {
+/** L'offre que rend offer après un changement de statut, telle que stockée. */
+function offerWithStatus(status: OfferStatus): object {
+  return {
+    offer: {
+      authorId: USER_ID,
+      companyId: COMPANY_ID,
+      contractType: ContractType.CONTRACT_TYPE_CDI,
+      createdAt: CREATED_AT,
+      description: NEW_OFFER.description,
+      expiresAt: EXPIRES_AT,
+      id: OFFER_ID,
+      location: {
+        city: 'Lyon',
+        coordinates: { latitude: 45.764, longitude: 4.836 },
+        inseeCode: '',
+      },
+      minExperienceYears: 2,
+      publishedAt: PUBLISHED_AT,
+      skills: [{ mandatory: true, skill: { id: 'typescript', label: 'TypeScript' } }],
+      status,
+      title: NEW_OFFER.title,
+      updatedAt: PUBLISHED_AT,
+      workMode: WorkMode.WORK_MODE_HYBRID,
+    },
+  };
+}
+
+describe('routes des offres (faux offer en gRPC)', () => {
   const offer = new FakeOffer();
   let app: INestApplication;
   let keys: TestKeys;
@@ -98,6 +129,12 @@ describe('POST /offers (faux offer en gRPC)', () => {
 
   const post = (token: string, body: object = NEW_OFFER) =>
     request(server).post('/offers').set('Authorization', `Bearer ${token}`).send(body);
+
+  const patch = (token: string, body: object, id = OFFER_ID) =>
+    request(server)
+      .patch(`/offers/${id}/status`)
+      .set('Authorization', `Bearer ${token}`)
+      .send(body);
 
   it('crée le brouillon pour l’entreprise du jeton : 201, au format du front', async () => {
     offer.handlers['CreateOffer'] = createdOffer;
@@ -308,5 +345,79 @@ describe('POST /offers (faux offer en gRPC)', () => {
     };
 
     await post(recruiter).expect(503);
+  });
+
+  describe('PATCH /offers/:id/status', () => {
+    it('publie l’offre : 200, avec ses dates de publication et d’expiration', async () => {
+      offer.handlers['ChangeOfferStatus'] = () =>
+        offerWithStatus(OfferStatus.OFFER_STATUS_PUBLISHED);
+
+      const response = await patch(recruiter, { status: 'published' }).expect(200);
+
+      expect(response.body).toMatchObject({
+        expiresAt: new Date(EXPIRES_AT.seconds * 1000).toISOString(),
+        id: OFFER_ID,
+        publishedAt: new Date(PUBLISHED_AT.seconds * 1000).toISOString(),
+        status: 'published',
+      });
+    });
+
+    it.each([
+      ['published', OfferStatus.OFFER_STATUS_PUBLISHED],
+      ['filled', OfferStatus.OFFER_STATUS_FILLED],
+    ] as const)(
+      'envoie « %s » à offer avec l’entreprise et l’auteur du jeton',
+      async (name, status) => {
+        offer.handlers['ChangeOfferStatus'] = () => offerWithStatus(status);
+
+        await patch(recruiter, { status: name }).expect(200);
+
+        expect(offer.calls).toEqual([
+          {
+            method: 'ChangeOfferStatus',
+            request: { companyId: COMPANY_ID, offerId: OFFER_ID, status, userId: USER_ID },
+          },
+        ]);
+      },
+    );
+
+    it.each([
+      ['un statut que le recruteur ne pose pas', { status: 'expired' }],
+      ['un statut absent', {}],
+      ['un champ en plus', { companyId: COMPANY_ID, status: 'published' }],
+    ])('refuse %s : 400, sans appeler offer', async (_, body) => {
+      await patch(recruiter, body).expect(400);
+      expect(offer.calls).toEqual([]);
+    });
+
+    it('refuse un candidat, et un recruteur sans entreprise : 403, sans appeler offer', async () => {
+      const candidate = await signAccessToken(keys);
+      const withoutCompany = await signAccessToken(keys, { claims: { role: 'ROLE_RECRUITER' } });
+
+      await patch(candidate, { status: 'published' }).expect(403);
+      const response = await patch(withoutCompany, { status: 'published' }).expect(403);
+
+      expect(response.body).toMatchObject({ message: NO_COMPANY_MESSAGE });
+      expect(offer.calls).toEqual([]);
+    });
+
+    it.each([
+      [Status.NOT_FOUND, 'Offre introuvable.', 404],
+      [Status.PERMISSION_DENIED, 'Cette offre appartient à une autre entreprise.', 403],
+      [
+        Status.FAILED_PRECONDITION,
+        "L'offre a expiré : elle ne peut plus être marquée pourvue.",
+        400,
+      ],
+      [Status.INVALID_ARGUMENT, "L'identifiant de l'offre est invalide.", 400],
+    ])('traduit le refus d’offer %s en %s, avec sa raison', async (code, details, httpStatus) => {
+      offer.handlers['ChangeOfferStatus'] = () => {
+        throw grpcError(code, details);
+      };
+
+      const response = await patch(recruiter, { status: 'filled' }).expect(httpStatus);
+
+      expect(response.body).toMatchObject({ message: details });
+    });
   });
 });

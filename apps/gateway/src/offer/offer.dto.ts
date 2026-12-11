@@ -1,7 +1,12 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { toDate } from '@posteit/contracts';
 import { ContractType, WorkMode } from '@posteit/contracts/common';
-import { type CreateOfferRequest, type Offer, OfferStatus } from '@posteit/contracts/offer';
+import {
+  type ChangeOfferStatusRequest,
+  type CreateOfferRequest,
+  type Offer,
+  OfferStatus,
+} from '@posteit/contracts/offer';
 import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
@@ -50,6 +55,27 @@ export type WorkModeName = keyof typeof WORK_MODES;
 
 export const CONTRACT_TYPE_NAMES = Object.keys(CONTRACT_TYPES) as ContractTypeName[];
 export const WORK_MODE_NAMES = Object.keys(WORK_MODES) as WorkModeName[];
+
+/** Les statuts qu'un recruteur peut demander : publier, puis marquer pourvue. */
+const RECRUITER_STATUSES = {
+  filled: OfferStatus.OFFER_STATUS_FILLED,
+  published: OfferStatus.OFFER_STATUS_PUBLISHED,
+} as const;
+
+export type RecruiterStatusName = keyof typeof RECRUITER_STATUSES;
+
+const RECRUITER_STATUS_NAMES = Object.keys(RECRUITER_STATUSES) as RecruiterStatusName[];
+
+export class ChangeOfferStatusDto {
+  @ApiProperty({
+    description: '`published` publie un brouillon ; `filled` marque pourvue une offre publiée.',
+    enum: RECRUITER_STATUS_NAMES,
+  })
+  @IsIn(RECRUITER_STATUS_NAMES, {
+    message: 'Statut demandé : published (publier) ou filled (marquer pourvue).',
+  })
+  status!: RecruiterStatusName;
+}
 
 export class CoordinatesDto {
   @ApiProperty({ example: 45.764, maximum: 90, minimum: -90 })
@@ -200,6 +226,20 @@ export class OfferDto {
 
   @ApiProperty({ enum: WORK_MODE_NAMES })
   workMode!: WorkModeName;
+}
+
+/** La requête gRPC : l'entreprise et l'auteur viennent du jeton. */
+export function toChangeOfferStatusRequest(
+  offerId: string,
+  body: ChangeOfferStatusDto,
+  caller: { companyId: string; userId: string },
+): ChangeOfferStatusRequest {
+  return {
+    companyId: caller.companyId,
+    offerId,
+    status: RECRUITER_STATUSES[body.status],
+    userId: caller.userId,
+  };
 }
 
 /**

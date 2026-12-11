@@ -32,6 +32,8 @@ export class OffersService {
    * Une seule écriture, à condition que l'offre soit encore dans le statut de
    * départ : deux publications simultanées n'en font qu'une, sans décaler les
    * dates. Si rien n'est écrit, l'offre est relue pour dire pourquoi.
+   * user_id est vérifié mais pas encore utilisé : il servira à tracer qui a
+   * changé le statut.
    */
   async changeStatus({ companyId, offerId, status }: ChangeOfferStatusInput): Promise<Offer> {
     const now = new Date();
