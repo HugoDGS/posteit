@@ -3,7 +3,7 @@
 # Même modèle qu'identity : deux étapes, utilisateur node, pnpm à la version
 # du champ packageManager de package.json.
 
-FROM docker.io/library/node:26.14.0-alpine3.25 AS build
+FROM docker.io/library/node:26.15.1-alpine3.25 AS build
 RUN npm install --global --ignore-scripts pnpm@12.21.0
 WORKDIR /repo
 
@@ -20,7 +20,7 @@ COPY apps/profile/ apps/profile/
 RUN pnpm --filter "@posteit/profile..." build \
  && pnpm --filter @posteit/profile deploy --prod --legacy --ignore-scripts /out
 
-FROM docker.io/library/node:26.14.0-alpine3.25
+FROM docker.io/library/node:26.15.1-alpine3.25
 ENV NODE_ENV=production
 WORKDIR /app
 COPY --from=build --chown=node:node /out/package.json ./
