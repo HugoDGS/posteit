@@ -3,7 +3,7 @@
 # Node 26 n'embarque plus corepack : pnpm est installé à la version du
 # champ packageManager de package.json.
 
-FROM docker.io/library/node:26.14.0-alpine3.25 AS build
+FROM docker.io/library/node:26.15.1-alpine3.25 AS build
 RUN npm install --global --ignore-scripts pnpm@12.21.0
 WORKDIR /repo
 
@@ -19,7 +19,7 @@ COPY apps/job-runner/ apps/job-runner/
 RUN pnpm --filter @posteit/job-runner build \
  && pnpm --filter @posteit/job-runner deploy --prod --legacy --ignore-scripts /out
 
-FROM docker.io/library/node:26.14.0-alpine3.25
+FROM docker.io/library/node:26.15.1-alpine3.25
 # npm ne sert qu'à construire : il est retiré de l'image d'exécution, avec
 # les failles de ses dépendances (tar, vues par Trivy).
 RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
