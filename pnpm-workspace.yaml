@@ -54,7 +54,7 @@ catalog:
   jsdom: 31.0.1
   lint-staged: 17.6.3
   mdast-util-from-markdown: 2.1.0
-  mongoose: 9.13.1
+  mongoose: 9.13.5
   prettier: 3.10.1
   react: 19.3.1
   react-aria-components: 1.23.0
